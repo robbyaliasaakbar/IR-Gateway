@@ -1,0 +1,29 @@
+services:
+  ir-gateway:
+    build: .
+    image: ir-gateway:0.0.1
+    container_name: ir-gateway
+    restart: always
+    ports:
+      - "127.0.0.1:10128:10128"
+    volumes:
+      - ir-gateway-data:/app/data
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+      PORT: "10128"
+      HOSTNAME: "0.0.0.0"
+      NODE_ENV: production
+
+  headroom:
+    profiles: ["headroom"]
+    image: ghcr.io/chopratejas/headroom:latest
+    container_name: headroom
+    restart: always
+    ports:
+      - "127.0.0.1:8787:8787"
+
+volumes:
+  ir-gateway-data:
+    name: ir-gateway-data
