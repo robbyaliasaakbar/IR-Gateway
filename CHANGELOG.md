@@ -1,10 +1,28 @@
-# IR-Gateway v0.0.1 — Custom Build Changelog
+# IR-Gateway — Custom Build Changelog
 
-Rilis awal **`IR-Gateway v0.0.1`** (branch `custom-vps`, berbasis mesin upstream `9router` `v0.5.123`, per tanggal **2026-11-30**).
+Catatan rilis **`IR-Gateway`** (branch `main`, berbasis mesin upstream `9router` `v0.5.123`).
 
 ---
 
-## 1. Per-API-Key Token Limit & Periodic Reset
+## v0.0.2 (2026-12-01) — Metadata Dinamis, Isolasi Model Combo, & Perbaikan Login
+- **Kenaikan Versi Rilis (`0.0.1` → `0.0.2`):**
+  - Menyelaraskan versi paket (`package.json`, `cli/package.json`), `/api/version`, `IR-Gateway --version`, tarball rilis (`ir-gateway-0.0.2.tgz`), konfigurasi Docker (`Dockerfile`, `docker-compose.yml`, `DOCKER.md`), dokumentasi (`README.md`, `i18n/README.id-ID.md`, `CLAUDE.md`), serta pengujian unit (`tests/unit/ir-gateway-rebrand.test.js`).
+- **Metadata Dinamis, OG Banner, & Paket Ikon (`src/app/layout.js`, `src/app/manifest.js`, `next.config.mjs`, `public/og-banner.png`, `public/icons/*`, `src/app/favicon.ico`):**
+  - Menambahkan `generateMetadata()` dinamis berbasis header reverse-proxy (`x-forwarded-host`, `x-forwarded-proto`, fallback `BASE_URL`) serta `htmlLimitedBots: /.*/` agar crawler dan WhatsApp/Discord/Telegram langsung menerima meta `<head>` Open Graph dan Twitter secara penuh.
+  - Menyertakan banner sosial `public/og-banner.png` (`1200×630`) bergaya *Obsidian × Warm Paper*, `src/app/favicon.ico` multi-ukuran, `apple-touch-icon.png` (`180×180`), serta ikon PWA `icon-192.png` dan `icon-512.png`.
+- **Isolasi Penuh Akun `Isolated` dari `disabledModels` (`src/shared/utils/selectableModels.js`, `src/app/api/v1/models/route.js`, `src/app/(dashboard)/dashboard/providers/[id]/page.js`, `CompatibleModelsSection.js`):**
+  - Memisahkan total jalur akun `isolated: true` dari daftar `disabledModels` milik Shared Pool — setiap model yang diaktifkan & lolos test di modal **Models** per akun kini langsung muncul di **Add Model to Combo**, **CLI Tools**, dan alias `@accountTag` pada `/v1/models` tanpa harus mengaktifkan model di katalog bawah.
+  - Saat semua koneksi aktif berstatus `Isolated`, panel bawah halaman detail provider dilabeli **`Shared Pool Catalog`** (`Inactive · All Isolated`), menyembunyikan tombol **Test** Shared Pool agar tidak memicu galat palsu `HTTP 404: No active credentials`, serta memperbarui panduan UI dan kamus `public/i18n/literals/id.json`.
+- **Penyeragaman Default Password `11111111` & UX Halaman `/login` (`src/shared/constants/config.js`, `src/lib/auth/dashboardSession.js`, `src/app/api/auth/status/route.js`, `src/app/api/auth/login/route.js`, `src/app/api/settings/route.js`, `src/app/login/page.js`, `cli/src/cli/menus/settings.js`, `.env.example`):**
+  - Menetapkan `DEFAULT_DASHBOARD_PASSWORD = "11111111"` sebagai satu sumber kebenaran di web app, API auth, CLI *Reset Password to Default*, dan seluruh dokumentasi (`README.md`, `i18n/README.id-ID.md`, `DOCKER.md`, `CLAUDE.md`, `docs/ARCHITECTURE.md`).
+  - Memperluas `GET /api/auth/status` dengan flag aman `usingDefaultPassword` dan `hasCustomInitialPassword` tanpa pernah membocorkan nilai `INITIAL_PASSWORD` ke publik: halaman `/login` menampilkan instruksi jelas `11111111` saat default aktif (termasuk jika `.env` memakai `11111111`), menampilkan pesan `.env` netral saat memakai `INITIAL_PASSWORD` kustom, dan menyembunyikan seluruh banner default saat password database sudah disimpan.
+  - Memperbaiki `PATCH /api/settings` agar menerima `process.env.INITIAL_PASSWORD` sebagai `currentPassword` saat pengguna mengganti password untuk pertama kali di halaman **Profile**, serta mengomentari `INITIAL_PASSWORD` di `.env.example` agar instalasi lokal awal langsung sinkron dengan password default `11111111`.
+
+---
+
+## v0.0.1 (2026-11-30) — Rilis Awal IR-Gateway (berbasis 9Router v0.5.123)
+
+### 1. Per-API-Key Token Limit & Periodic Reset
 - **Skema & Database SQLite (`SCHEMA_VERSION` 2 → 3)**
   - Menambahkan kolom `tokenLimit`, `resetPeriod`, `tokensUsed`, `periodStart`, dan `lastResetAt` pada tabel `apiKeys` di `src/lib/db/schema.js`, serta index `idx_uh_apikey_ts` pada `usageHistory(apiKey, timestamp)`.
   - Mendukung 5 mode kuota per API key: `unlimited`, `daily` (auto-reset pukul `00:00` lokal), `weekly` (auto-reset Senin `00:00` lokal), `monthly` (auto-reset tanggal 1 `00:00` lokal), dan `lifetime` (hanya reset manual).
@@ -21,7 +39,7 @@ Rilis awal **`IR-Gateway v0.0.1`** (branch `custom-vps`, berbasis mesin upstream
 
 ---
 
-## 2. Per-API-Key Expiration / Masa Berlaku (`expiresAt`)
+### 2. Per-API-Key Expiration / Masa Berlaku (`expiresAt`)
 - **Skema, Validasi & Enforcement (`SCHEMA_VERSION` 3 → 4)**
   - Menambahkan kolom `expiresAt` (`TEXT DEFAULT NULL`) pada tabel `apiKeys` di `src/lib/db/schema.js` beserta field `expiresAt` dan `isExpired` pada seluruh response API key dan round-trip `exportDb()` / `importDb()` (`src/lib/db/index.js`).
   - Berlaku sebagai pengaturan terpisah untuk **semua mode limit** (`unlimited`, `daily`, `weekly`, `monthly`, maupun `lifetime`) dengan default tidak pernah kadaluarsa (`null`).
@@ -35,7 +53,7 @@ Rilis awal **`IR-Gateway v0.0.1`** (branch `custom-vps`, berbasis mesin upstream
 
 ---
 
-## 3. Zero-Trust Isolasi Model Per Akun (`provider@tag/model`)
+### 3. Zero-Trust Isolasi Model Per Akun (`provider@tag/model`)
 - **Skema DB v4 → v5 & Migrasi Bersih (`src/lib/db/schema.js`, `src/lib/db/migrations/002-connection-isolation.js`, `connectionsRepo.js`, `src/lib/db/index.js`):**
   - Setiap koneksi pada seluruh provider (OAuth, API Key, Cookie, Compatible Nodes, & Media Providers) kini memiliki `accountTag` (slug unik per provider), `isolated` (`boolean`, default `true`), dan `allowedModels` (`string[]`, default `[]` / 0 model aktif).
   - Migrasi `002-connection-isolation` melakukan clean reset koneksi lama menjadi `isolated: true` dan `allowedModels: []` beserta `accountTag` unik per provider.
@@ -54,7 +72,7 @@ Rilis awal **`IR-Gateway v0.0.1`** (branch `custom-vps`, berbasis mesin upstream
 
 ---
 
-## 4. Kontrol Penalaran Per Akun & Per Model (`modelReasoning` & Combo Seat)
+### 4. Kontrol Penalaran Per Akun & Per Model (`modelReasoning` & Combo Seat)
 - **6 Skema Custom + `Auto` + `Passthrough` (`src/shared/constants/modelReasoning.js`, `src/shared/utils/modelReasoning.js`, `open-sse/translator/concerns/thinkingUnified.js`):**
   - Mendukung pengaturan skema parameter reasoning secara terpisah di tiap model pada masing-masing akun/koneksi:
     1. `effort_string`: Top-level `reasoning_effort` (`"off"`/`"none"`, `"minimal"`, `"low"`, `"medium"`, `"high"`, `"xhigh"`, `"max"`).
@@ -76,7 +94,7 @@ Rilis awal **`IR-Gateway v0.0.1`** (branch `custom-vps`, berbasis mesin upstream
 
 ---
 
-## 5. Penyederhanaan Bahasa Dashboard (`en` & `id`)
+### 5. Penyederhanaan Bahasa Dashboard (`en` & `id`)
 - **Penghapusan Bahasa Lain:** Menghapus 33 file kamus bahasa selain `id.json` dari `public/i18n/literals/` dan membatasi `LOCALES`, `LOCALE_NAMES`, `LOCALE_FLAGS`, serta `normalizeLocale` hanya untuk **`en`** (*English*) dan **`id`** (*Bahasa Indonesia*) (`src/i18n/config.js`, `src/shared/constants/locales.js`, `src/shared/components/LanguageSwitcher.js`, `src/shared/components/HeaderLanguage.js`).
 - **Tampilan Pemilih Bahasa & Proteksi Runtime (`src/shared/components/LanguageSwitcher.js`, `src/i18n/runtime.js`, `src/app/(dashboard)/dashboard/profile/page.js`):**
   - Menyederhanakan modal pemilih bahasa menjadi grid 2 kolom yang ringkas (`English` & `Bahasa Indonesia`).
@@ -86,7 +104,7 @@ Rilis awal **`IR-Gateway v0.0.1`** (branch `custom-vps`, berbasis mesin upstream
 
 ---
 
-## 6. Penyesuaian UI & Konfigurasi Server
+### 6. Penyesuaian UI & Konfigurasi Server
 - **Sidebar Dashboard (`src/shared/components/Sidebar.js`):** Menghapus menu tautan eksternal **9Remote** dan **9English** dari daftar navigasi sidebar.
 - **Port Server Lokal (`package.json`):** Mengubah port default script `dev`, `dev:webpack`, `start`, dan `dev:bun` dari `20127` menjadi `10128` agar sesuai dengan alokasi port NAT VPS (`10128–10137`) dan terpisah dari instance lokal lain di port `20128`.
 - **Redesain Tampilan *Obsidian × Warm Paper* (`Swiss Precision Studio`):**
@@ -102,6 +120,6 @@ Rilis awal **`IR-Gateway v0.0.1`** (branch `custom-vps`, berbasis mesin upstream
 
 ---
 
-## 7. Pengujian Otomatis (`tests/unit/`)
-- Menambahkan unit test baru: `tests/unit/key-limit.test.js`, `tests/unit/key-limit-db.test.js`, `tests/unit/key-limit-handlers.test.js`, `tests/unit/key-expiry.test.js`, `tests/unit/account-isolation.test.js`, `tests/unit/account-isolation-handlers.test.js`, `tests/unit/v1-models-isolation.test.js`, `tests/unit/selectable-models-isolation.test.js`, `tests/unit/model-reasoning.test.js`, `tests/unit/ping-restricted-and-stream-omission.test.js`, dan `tests/unit/ir-gateway-rebrand.test.js`.
-- Memperbarui ekspektasi prefix direktori backup migrasi di `tests/unit/key-access-migration.test.js`, fixture real DB di `tests/unit/commandcode-live-models.test.js`, `SCHEMA_VERSION` di `tests/unit/key-expiry.test.js`, cakupan locale `tests/unit/api-key-visibility-guidance.test.js` (`["id"]`), serta default SAML/CLI di `tests/unit/saml.test.js`, `tests/unit/cli-connect.test.js`, dan `tests/unit/cli-show.test.js`.
+### 7. Pengujian Otomatis (`tests/unit/`)
+- Menambahkan unit test baru: `tests/unit/key-limit.test.js`, `tests/unit/key-limit-db.test.js`, `tests/unit/key-limit-handlers.test.js`, `tests/unit/key-expiry.test.js`, `tests/unit/account-isolation.test.js`, `tests/unit/account-isolation-handlers.test.js`, `tests/unit/v1-models-isolation.test.js`, `tests/unit/selectable-models-isolation.test.js`, `tests/unit/model-reasoning.test.js`, `tests/unit/ping-restricted-and-stream-omission.test.js`, `tests/unit/ir-gateway-rebrand.test.js`, dan `tests/unit/standalone-assets.test.js`.
+- Memperbarui ekspektasi prefix direktori backup migrasi di `tests/unit/key-access-migration.test.js`, fixture real DB di `tests/unit/commandcode-live-models.test.js`, `SCHEMA_VERSION` di `tests/unit/key-expiry.test.js`, cakupan locale `tests/unit/api-key-visibility-guidance.test.js` (`["id"]`), skenario isolasi vs `disabledModels` di `selectable-models-isolation.test.js` & `v1-models-isolation.test.js`, kontrak default password `11111111` di `ir-gateway-rebrand.test.js`, serta default SAML/CLI di `tests/unit/saml.test.js`, `tests/unit/cli-connect.test.js`, dan `tests/unit/cli-show.test.js`.

@@ -4,6 +4,7 @@ import { getSettings } from "@/lib/localDb";
 import { isOidcConfigured } from "@/lib/auth/oidc";
 import { isSamlConfigured } from "@/lib/auth/saml.js";
 import { getDashboardAuthSession } from "@/lib/auth/dashboardSession";
+import { DEFAULT_DASHBOARD_PASSWORD } from "@/shared/constants/config";
 
 export async function GET() {
   try {
@@ -17,6 +18,14 @@ export async function GET() {
     const oidcEmail = String(session?.oidcEmail || "").trim();
     const samlName = String(session?.samlName || "").trim();
     const samlEmail = String(session?.samlEmail || "").trim();
+
+    const hasPassword = !!settings.password;
+    const rawInitialPassword = process.env.INITIAL_PASSWORD || "";
+    const hasInitialPassword = Boolean(rawInitialPassword);
+    const usingDefaultPassword =
+      !hasPassword && (!hasInitialPassword || rawInitialPassword === DEFAULT_DASHBOARD_PASSWORD);
+    const hasCustomInitialPassword =
+      !hasPassword && hasInitialPassword && rawInitialPassword !== DEFAULT_DASHBOARD_PASSWORD;
 
     const displayName =
       samlName ||
@@ -35,7 +44,10 @@ export async function GET() {
       oidcLoginLabel: (settings.oidcLoginLabel || "Sign in with OIDC").trim() || "Sign in with OIDC",
       samlConfigured: isSamlConfigured(settings),
       samlLoginLabel: (settings.samlLoginLabel || "Sign in with SAML SSO").trim() || "Sign in with SAML SSO",
-      hasPassword: !!settings.password,
+      hasPassword,
+      hasInitialPassword,
+      usingDefaultPassword,
+      hasCustomInitialPassword,
       displayName,
       loginMethod,
       authenticated: !!session,
@@ -56,6 +68,9 @@ export async function GET() {
       samlConfigured: false,
       samlLoginLabel: "Sign in with SAML SSO",
       hasPassword: false,
+      hasInitialPassword: false,
+      usingDefaultPassword: false,
+      hasCustomInitialPassword: false,
       displayName: "Password user",
       loginMethod: "Password",
       authenticated: false,

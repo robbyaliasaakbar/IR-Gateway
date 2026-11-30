@@ -5,17 +5,21 @@ import { execFileSync } from "node:child_process";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 const originalDataDir = process.env.DATA_DIR;
+const originalInitialPassword = process.env.INITIAL_PASSWORD;
 
 describe("IR-Gateway rebrand & local endpoints", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.doUnmock("next/server");
+    vi.doUnmock("next/headers");
     vi.doUnmock("@/lib/localDb");
     vi.doUnmock("@/lib/network/outboundProxy");
     vi.doUnmock("open-sse/services/combo.js");
     vi.resetModules();
     if (originalDataDir === undefined) delete process.env.DATA_DIR;
     else process.env.DATA_DIR = originalDataDir;
+    if (originalInitialPassword === undefined) delete process.env.INITIAL_PASSWORD;
+    else process.env.INITIAL_PASSWORD = originalInitialPassword;
   });
 
   it("dataDir defaults to ~/.ir-gateway without falling back to ~/.9router", async () => {
@@ -47,7 +51,7 @@ describe("IR-Gateway rebrand & local endpoints", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
-      currentVersion: "0.0.1",
+      currentVersion: "0.0.2",
       latestVersion: null,
       hasUpdate: false,
       appName: "IR-Gateway",
@@ -195,15 +199,104 @@ describe("IR-Gateway rebrand & local endpoints", () => {
     const cliVersion = execFileSync(process.execPath, [path.join(repoRoot, "cli/cli.js"), "--version"], {
       encoding: "utf8",
     }).trim();
-    expect(cliVersion).toBe("0.0.1");
+    expect(cliVersion).toBe("0.0.2");
 
     const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"));
-    expect(pkg.version).toBe("0.0.1");
+    const cliPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "cli/package.json"), "utf8"));
+    expect(pkg.version).toBe("0.0.2");
+    expect(cliPkg.version).toBe("0.0.2");
     expect(pkg.scripts.dev).toContain("--hostname 127.0.0.1 --port 10128");
     expect(pkg.scripts.start).toContain("--hostname 127.0.0.1 --port 10128");
 
     const customServer = fs.readFileSync(path.join(repoRoot, "custom-server.js"), "utf8");
     expect(customServer).toContain('process.env.HOSTNAME = "127.0.0.1"');
     expect(customServer).toContain('process.env.PORT = "10128"');
+  });
+
+  it("uses 11111111 as fallback default password across app & CLI, exposes hasInitialPassword without leaking secret, and honors INITIAL_PASSWORD on initial settings update", async () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "ir-gw-auth-"));
+    process.env.DATA_DIR = tempDir;
+    const repoRoot = path.resolve(import.meta.dirname, "../..");
+    try {
+      const { DEFAULT_DASHBOARD_PASSWORD } = await import("../../src/shared/constants/config.js");
+      expect(DEFAULT_DASHBOARD_PASSWORD).toBe("11111111");
+
+      const cliSettingsSrc = fs.readFileSync(path.join(repoRoot, "cli/src/cli/menus/settings.js"), "utf8");
+      expect(cliSettingsSrc).toContain('const DEFAULT_PASSWORD = "11111111";');
+      const loginPageSrc = fs.readFileSync(path.join(repoRoot, "src/app/login/page.js"), "utf8");
+      expect(loginPageSrc).toContain("{usingDefaultPassword && (");
+      expect(loginPageSrc).toContain("{hasCustomInitialPassword && (");
+      expect(loginPageSrc).toContain("DEFAULT_DASHBOARD_PASSWORD");
+
+      delete process.env.INITIAL_PASSWORD;
+      vi.resetModules();
+      vi.doMock("next/server", () => ({
+        NextResponse: {
+          json: (body, init = {}) => new Response(JSON.stringify(body), {
+            status: init.status || 200,
+            headers: { "Content-Type": "application/json", ...(init.headers || {}) },
+          }),
+        },
+      }));
+      vi.doMock("next/headers", () => ({
+        cookies: async () => ({ get: () => undefined, set: vi.fn(), delete: vi.fn() }),
+      }));
+      vi.doMock("@/lib/localDb", () => ({
+        getSettings: async () => ({ requireLogin: true }),
+        updateSettings: vi.fn(async (patch) => patch),
+      }));
+      vi.doMock("@/lib/network/outboundProxy", () => ({ applyOutboundProxyEnv: vi.fn() }));
+      vi.doMock("open-sse/services/combo.js", () => ({ resetComboRotation: vi.fn() }));
+
+      const statusRouteUnset = await import("../../src/app/api/auth/status/route.js");
+      const statusUnsetBody = await (await statusRouteUnset.GET()).json();
+      expect(statusUnsetBody.hasPassword).toBe(false);
+      expect(statusUnsetBody.hasInitialPassword).toBe(false);
+      expect(statusUnsetBody.usingDefaultPassword).toBe(true);
+      expect(statusUnsetBody.hasCustomInitialPassword).toBe(false);
+
+      // When INITIAL_PASSWORD equals the default 11111111, usingDefaultPassword stays true
+      process.env.INITIAL_PASSWORD = "11111111";
+      vi.resetModules();
+      const statusRouteDefaultEnv = await import("../../src/app/api/auth/status/route.js");
+      const statusDefaultEnvBody = await (await statusRouteDefaultEnv.GET()).json();
+      expect(statusDefaultEnvBody.hasInitialPassword).toBe(true);
+      expect(statusDefaultEnvBody.usingDefaultPassword).toBe(true);
+      expect(statusDefaultEnvBody.hasCustomInitialPassword).toBe(false);
+
+      const { verifyDashboardPassword } = await import("../../src/lib/auth/dashboardSession.js");
+      expect(await verifyDashboardPassword("11111111")).toBe(true);
+      expect(await verifyDashboardPassword("123456")).toBe(false);
+
+      // When INITIAL_PASSWORD is set to a custom value, /api/auth/status marks hasCustomInitialPassword=true
+      // without leaking the secret, and PATCH /api/settings accepts INITIAL_PASSWORD as currentPassword.
+      process.env.INITIAL_PASSWORD = "custom-env-secret-pw";
+      vi.resetModules();
+      const statusRouteSet = await import("../../src/app/api/auth/status/route.js");
+      const statusSetRes = await statusRouteSet.GET();
+      const statusSetText = await statusSetRes.text();
+      expect(statusSetText).not.toContain("custom-env-secret-pw");
+      const statusSetBody = JSON.parse(statusSetText);
+      expect(statusSetBody.hasInitialPassword).toBe(true);
+      expect(statusSetBody.usingDefaultPassword).toBe(false);
+      expect(statusSetBody.hasCustomInitialPassword).toBe(true);
+
+      const settingsRoute = await import("../../src/app/api/settings/route.js");
+      const wrongCurrentReq = new Request("http://localhost/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: "wrong", newPassword: "new-db-password" }),
+      });
+      expect((await settingsRoute.PATCH(wrongCurrentReq)).status).toBe(401);
+
+      const rightCurrentReq = new Request("http://localhost/api/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword: "custom-env-secret-pw", newPassword: "new-db-password" }),
+      });
+      expect((await settingsRoute.PATCH(rightCurrentReq)).status).toBe(200);
+    } finally {
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
   });
 });

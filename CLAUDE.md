@@ -4,11 +4,11 @@ This file provides guidance to Claude Code (claude.ai/code) and maintainers work
 
 ## What this is
 
-**IR-Gateway** (`ir-gateway-app` / `ir-gateway` CLI, **`v0.0.1`**, branch `custom-vps`) — a self-hosted AI routing gateway and Next.js dashboard (custom fork based on upstream `9router` `v0.5.123`). It exposes an OpenAI/Claude/Gemini-compatible endpoint (`/v1/*`, `/v1beta/*`) and routes traffic across 40+ upstream providers with format translation, model combos, zero-trust per-account model isolation, per-key token limits & expiration, per-model reasoning control, OAuth/API-key credential management, and usage/quota tracking.
+**IR-Gateway** (`ir-gateway-app` / `ir-gateway` CLI, **`v0.0.2`**, branch `main`) — a self-hosted AI routing gateway and Next.js dashboard (custom fork based on upstream `9router` `v0.5.123`). It exposes an OpenAI/Claude/Gemini-compatible endpoint (`/v1/*`, `/v1beta/*`) and routes traffic across 40+ upstream providers with format translation, model combos, zero-trust per-account model isolation, per-key token limits & expiration, per-model reasoning control, OAuth/API-key credential management, and usage/quota tracking.
 
 Two buildable artifacts live in this repo:
-- **Dashboard + Gateway** (root `package.json`, `ir-gateway-app`, `v0.0.1`) — the Next.js server wrapped by `custom-server.js`.
-- **CLI Launcher** (`cli/package.json`, `ir-gateway`, `v0.0.1`, bin: `IR-Gateway` / `ir-gateway`) — bundles the standalone Next.js build + MITM server into a single distributable CLI/PM2 package.
+- **Dashboard + Gateway** (root `package.json`, `ir-gateway-app`, `v0.0.2`) — the Next.js server wrapped by `custom-server.js`.
+- **CLI Launcher** (`cli/package.json`, `ir-gateway`, `v0.0.2`, bin: `IR-Gateway` / `ir-gateway`) — bundles the standalone Next.js build + MITM server into a single distributable CLI/PM2 package.
 
 The code lives in `src/` (Next.js App Router UI + dashboard/compat APIs + SQLite layer), `open-sse/` (provider-agnostic routing/translation engine), `cli/` (launcher, TUI, and packager), and `tests/`.
 
@@ -90,5 +90,5 @@ Two foundational docs live in the repo:
   - `dashboardSession.js` automatically enables `Secure` cookies when `x-forwarded-proto: https` is present or `AUTH_COOKIE_SECURE=true`.
 - **Keep upstream impersonation & tool keys intact:**
   - Do **not** alter `open-sse/` upstream client headers (`User-Agent: 9Router/0.5.123` in `open-sse/shared/clineAuth.js`, `X-Msh-Version: 0.5.123` in `open-sse/config/appConstants.js`, etc.) or external CLI tool config keys (`providers["9router"]`, `has9Router`, `sk_9router`) — upstream APIs and CLI integrations depend on them.
-- **Security-sensitive env:** `JWT_SECRET`, `INITIAL_PASSWORD` (must override default `123456` in production), `API_KEY_SECRET`, `MACHINE_ID_SALT`, `AUTH_COOKIE_SECURE`, `REQUIRE_API_KEY`.
-- **Versioning:** Root `package.json` and `cli/package.json` are aligned on `0.0.1`; fork changes are documented in `CHANGELOG.md`.
+- **Security-sensitive env:** `JWT_SECRET`, `INITIAL_PASSWORD` (must override default `11111111` in production), `API_KEY_SECRET`, `MACHINE_ID_SALT`, `AUTH_COOKIE_SECURE`, `REQUIRE_API_KEY`.
+- **Versioning:** Root `package.json` and `cli/package.json` are aligned on `0.0.2`; fork changes are documented in `CHANGELOG.md`.

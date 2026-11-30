@@ -63,15 +63,19 @@ function CompatibleModelRow({ modelId, fullModel, copied, onCopy, onDeleteAlias,
   );
 }
 
-export default function CompatibleModelsSection({ providerStorageAlias, providerDisplayAlias, modelAliases, customModels, copied, onCopy, onDeleteAlias, onAddCustomModel, onDeleteCustomModel, connections, isAnthropic }) {
+export default function CompatibleModelsSection({ providerStorageAlias, providerDisplayAlias, modelAliases, customModels, copied, onCopy, onDeleteAlias, onAddCustomModel, onDeleteCustomModel, connections, isAnthropic, canTestShared }) {
   const [newModel, setNewModel] = useState("");
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const [testingModelId, setTestingModelId] = useState(null);
   const [modelTestResults, setModelTestResults] = useState({});
 
+  const showTestButton = typeof canTestShared === "boolean"
+    ? canTestShared
+    : connections.some((conn) => conn.isActive !== false && conn.isolated !== true);
+
   const handleTestModel = async (modelId) => {
-    if (testingModelId) return;
+    if (!showTestButton || testingModelId) return;
     setTestingModelId(modelId);
     try {
       const res = await fetch("/api/models/test", {
@@ -195,8 +199,8 @@ export default function CompatibleModelsSection({ providerStorageAlias, provider
               copied={copied}
               onCopy={onCopy}
               onDeleteAlias={() => source === "custom" ? onDeleteCustomModel(id) : onDeleteAlias(alias)}
-              onTest={connections.length > 0 ? () => handleTestModel(id) : undefined}
-              testStatus={modelTestResults[id]}
+              onTest={showTestButton ? () => handleTestModel(id) : undefined}
+              testStatus={showTestButton ? modelTestResults[id] : undefined}
               isTesting={testingModelId === id}
             />
           ))}
@@ -219,6 +223,8 @@ CompatibleModelsSection.propTypes = {
   connections: PropTypes.arrayOf(PropTypes.shape({
     id: PropTypes.string,
     isActive: PropTypes.bool,
+    isolated: PropTypes.bool,
   })).isRequired,
   isAnthropic: PropTypes.bool,
+  canTestShared: PropTypes.bool,
 };

@@ -5,6 +5,7 @@ import { getSettings, updateSettings } from "@/lib/localDb";
 import { DATA_DIR } from "@/lib/dataDir";
 import { applyOutboundProxyEnv } from "@/lib/network/outboundProxy";
 import { resetComboRotation } from "open-sse/services/combo.js";
+import { DEFAULT_DASHBOARD_PASSWORD } from "@/shared/constants/config";
 import bcrypt from "bcryptjs";
 
 export const dynamic = "force-dynamic";
@@ -71,8 +72,9 @@ export async function PATCH(request) {
         }
       } else {
         // First time setting password, no current password needed
-        // Allow empty currentPassword or default "123456"
-        if (body.currentPassword && body.currentPassword !== "123456") {
+        // Allow empty currentPassword or active INITIAL_PASSWORD / default fallback
+        const fallbackPassword = process.env.INITIAL_PASSWORD || DEFAULT_DASHBOARD_PASSWORD;
+        if (body.currentPassword && body.currentPassword !== fallbackPassword) {
            return NextResponse.json({ error: "Invalid current password" }, { status: 401 });
         }
       }

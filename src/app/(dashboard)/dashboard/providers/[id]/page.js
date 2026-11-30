@@ -1110,6 +1110,7 @@ export default function ProviderDetailPage() {
   const activeConnections = connections.filter((c) => c.isActive !== false);
   const hasSharedPoolActive = activeConnections.some((c) => c.isolated === false);
   const allActiveIsolated = activeConnections.length > 0 && !hasSharedPoolActive;
+  const canTestSharedPool = isFreeNoAuth || hasSharedPoolActive;
 
   const connectionsList = (
     <div className="flex min-w-0 flex-col divide-y divide-black/[0.03] dark:divide-white/[0.03] max-h-[500px] overflow-y-auto pr-1">
@@ -1226,7 +1227,7 @@ export default function ProviderDetailPage() {
   );
 
   const handleTestModel = async (modelId) => {
-    if (testingModelIds.has(modelId)) return;
+    if (!canTestSharedPool || testingModelIds.has(modelId)) return;
     setTestingModelIds((prev) => new Set(prev).add(modelId));
     try {
       const res = await fetch("/api/models/test", {
@@ -1261,6 +1262,7 @@ export default function ProviderDetailPage() {
           onDeleteCustomModel={(modelId) => handleDeleteCustomModel(modelId, "llm", providerStorageAlias)}
           connections={connections}
           isAnthropic={isAnthropicCompatible}
+          canTestShared={canTestSharedPool}
         />
       );
     }
@@ -1300,8 +1302,8 @@ export default function ProviderDetailPage() {
                 handleDeleteAlias(model.alias);
               }
             }}
-            testStatus={modelTestResults[model.id]}
-            onTest={connections.length > 0 || isFreeNoAuth ? () => handleTestModel(model.id) : undefined}
+            testStatus={canTestSharedPool ? modelTestResults[model.id] : undefined}
+            onTest={canTestSharedPool ? () => handleTestModel(model.id) : undefined}
             isTesting={testingModelIds.has(model.id)}
             isCustom
             isFree={false}
@@ -1326,8 +1328,8 @@ export default function ProviderDetailPage() {
               onCopy={copy}
               onSetAlias={(alias) => handleSetAlias(model.id, alias, providerStorageAlias)}
               onDeleteAlias={() => handleDeleteAlias(existingAlias)}
-              testStatus={modelTestResults[model.id]}
-              onTest={connections.length > 0 || isFreeNoAuth ? () => handleTestModel(model.id) : undefined}
+              testStatus={canTestSharedPool ? modelTestResults[model.id] : undefined}
+              onTest={canTestSharedPool ? () => handleTestModel(model.id) : undefined}
               isTesting={testingModelIds.has(model.id)}
               isFree={model.isFree}
               onDisable={() => handleDisableModel(model.id)}
@@ -1857,10 +1859,13 @@ export default function ProviderDetailPage() {
       {/* Models */}
       <Card>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-semibold">
-              {"Available Models"}
+              {allActiveIsolated && !isFreeNoAuth ? "Shared Pool Catalog" : "Available Models"}
             </h2>
+            {allActiveIsolated && !isFreeNoAuth && (
+              <Badge variant="default" size="sm">Inactive · All Isolated</Badge>
+            )}
             {providerThinkingLevels && (
               <select
                 value={thinkingMode}
@@ -1896,7 +1901,7 @@ export default function ProviderDetailPage() {
             );
           })()}
         </div>
-        {!!modelsTestError && (
+        {!!modelsTestError && canTestSharedPool && (
           <div className="mb-3">
             <p className="text-xs text-red-500 break-words">{modelsTestError}</p>
             {/RegionError|hosted in China|regionNotAllowed/i.test(modelsTestError) && (() => {
@@ -1928,11 +1933,11 @@ export default function ProviderDetailPage() {
         {providerId === "zed" && !!liveModelsError && (
           <p className="text-xs text-red-500 mb-3 break-words">{liveModelsError}</p>
         )}
-        {allActiveIsolated && (
+        {allActiveIsolated && !isFreeNoAuth && (
           <div className="mb-4 flex items-start gap-2 rounded-[8px] border border-[#DCD8D0] bg-[#F7F5F0] px-3 py-2.5 text-xs text-[#1C1B1A]">
             <Icon name="info" className="text-[16px] text-[#575552] shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <span>All active connections are in</span> <strong>Isolated</strong> <span>mode. The list below is the provider reference catalog — manage per-account allowed models via the</span> <strong>Models</strong> <span>button on each connection row above. Testing shared pool routes (</span><code className="font-mono">alias/model</code><span>) requires at least one connection in</span> <strong>Shared Pool</strong> <span>mode, or test per account inside the Models modal.</span>
+              <span>All active connections are in</span> <strong>Isolated</strong> <span>mode. Manage and test models per account using the</span> <strong>Models</strong> <span>button on each connection row above — enabled account models appear directly in</span> <strong>Combos &amp; CLI Tools</strong> <span>independent of this list. This catalog only controls</span> <strong>Shared Pool</strong> <span>routes (</span><code className="font-mono">alias/model</code><span>) when at least one connection uses</span> <strong>Shared Pool</strong><span>.</span>
             </p>
           </div>
         )}

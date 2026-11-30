@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./public/og-banner.png" alt="IR-Gateway — Private AI Infrastructure Gateway" width="840"/>
 
-  # IR-Gateway (`v0.0.1`)
+  # IR-Gateway (`v0.0.2`)
 
   **Custom Fork & Rebrand of [9Router](https://github.com/decolua/9router) (`v0.5.123`) — Private AI Infrastructure Gateway with Zero-Trust Account Isolation, Per-Key Quotas & Expiry, Localhost-First Security, and Obsidian × Warm Paper Studio UI.**
 
@@ -13,7 +13,7 @@
 
 ## Notice & Attribution (Fork & Rebrand)
 
-**IR-Gateway (`v0.0.1`)** is a **custom rebrand and modified fork** built directly on top of **[9Router](https://github.com/decolua/9router)** at upstream release **`v0.5.123`**.
+**IR-Gateway (`v0.0.2`)** is a **custom rebrand and modified fork** built directly on top of **[9Router](https://github.com/decolua/9router)** at upstream release **`v0.5.123`**.
 
 The underlying routing engine, provider executors, format translators, OAuth/session integrations, and core architecture were created by **decolua and the 9Router contributors**. **IR-Gateway** is maintained independently for private local and VPS deployments and is **not an official release or product of the 9Router team**.
 
@@ -83,7 +83,7 @@ Upstream `9Router` is an extraordinarily capable universal AI router, but deploy
           │ HTTPS (Cloudflare Tunnel) or http://127.0.0.1:10128/v1
           ▼
 ┌────────────────────────────────────────────────────────────────────┐
-│                       IR-Gateway v0.0.1                            │
+│                       IR-Gateway v0.0.2                            │
 │  • custom-server.js (loopback proxy trust, XFF sanitization)       │
 │  • dashboardGuard.js (JWT session + x-9r-cli-token probe guard)    │
 │  • Key Access + Token Limit (429) + Expiry (401) Gates             │
@@ -136,7 +136,7 @@ Upstream `9Router` is an extraordinarily capable universal AI router, but deploy
    ```bash
    npm run dev
    ```
-   Open **`http://127.0.0.1:10128/dashboard`** and log in with `INITIAL_PASSWORD`.
+   Open **`http://127.0.0.1:10128/dashboard`** and sign in with default password **`11111111`** (or your `INITIAL_PASSWORD` if configured), then change it inside **Profile**.
 
    To run a local production build directly from source:
    ```bash
@@ -148,7 +148,7 @@ Upstream `9Router` is an extraordinarily capable universal AI router, but deploy
 
 ### Option 2: Build & Install the Standalone CLI / PM2 Package (Recommended for VPS)
 
-This builds a self-contained production bundle (`ir-gateway-0.0.1.tgz`) exposing the global `IR-Gateway` (`ir-gateway`) terminal command.
+This builds a self-contained production bundle (`ir-gateway-0.0.2.tgz`) exposing the global `IR-Gateway` (`ir-gateway`) terminal command.
 
 1. **Build and pack the CLI tarball (from repo root):**
    ```bash
@@ -156,15 +156,15 @@ This builds a self-contained production bundle (`ir-gateway-0.0.1.tgz`) exposing
    npm --prefix cli install --ignore-scripts
    npm run cli:pack
    ```
-   This generates **`ir-gateway-0.0.1.tgz`** at the repository root (without including local `.env` or `data/`).
+   This generates **`ir-gateway-0.0.2.tgz`** at the repository root (without including local `.env` or `data/`).
 
 2. **Install globally (locally or on your VPS):**
    ```bash
-   npm install -g ./ir-gateway-0.0.1.tgz
+   npm install -g ./ir-gateway-0.0.2.tgz
    ```
    Verify the binary:
    ```bash
-   IR-Gateway --version   # 0.0.1
+   IR-Gateway --version   # 0.0.2
    IR-Gateway --help      # defaults: -H 127.0.0.1 -p 10128
    ```
 
@@ -219,7 +219,7 @@ When `DATA_DIR` is not set, **IR-Gateway** stores its SQLite database (`db/data.
 | `HOSTNAME` | `127.0.0.1` | Bind host (`127.0.0.1` keeps port private for tunnels) |
 | `DATA_DIR` | `/root/.ir-gateway` | Database, secrets, logs, runtime directory |
 | `JWT_SECRET` | Random 64-hex string | Signs dashboard `auth_token` session cookies |
-| `INITIAL_PASSWORD` | Strong unique password | Initial dashboard password (overrides fallback `123456`) |
+| `INITIAL_PASSWORD` | Strong unique password | Initial dashboard password (overrides fallback `11111111`) |
 | `AUTH_COOKIE_SECURE` | `true` (behind HTTPS) | Marks session cookies `Secure` |
 | `REQUIRE_API_KEY` | `true` | Requires API keys on `/v1/*` even via loopback proxy |
 | `BASE_URL` | `https://gw.yourdomain.tld` | Public URL for SAML/OIDC & callbacks |

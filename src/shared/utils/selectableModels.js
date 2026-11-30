@@ -269,7 +269,6 @@ export function buildModelGroups({
       }
 
       for (const conn of isolatedConns) {
-        if (disabledIds.has(providerId)) continue;
         if (!isModelAllowedOnConnection(conn, null, { isProviderAsModel: true, providerId })) continue;
         const tag = conn.accountTag.trim();
         groups[`${providerId}@${tag}`] = {
@@ -397,7 +396,7 @@ export function buildModelGroups({
           });
           candidates = [...baseCandidates, ...extras];
         }
-        let isolatedModels = removeDisabled(candidates)
+        let isolatedModels = candidates
           .filter((m) => isModelAllowedOnConnection(conn, m.id))
           .map((m) => ({ ...m, value: `${scopedAlias}/${m.id}` }));
 
@@ -405,7 +404,6 @@ export function buildModelGroups({
           const supports = (providerInfo.serviceKinds || ["llm"]).includes(kindFilter);
           if (
             supports &&
-            !disabledIds.has(providerId) &&
             isModelAllowedOnConnection(conn, null, { isProviderAsModel: true, providerId })
           ) {
             isolatedModels = [{
@@ -527,7 +525,7 @@ export function buildModelGroups({
           knownIds: baseMergedModels.map((m) => m.id),
           providerInfo,
         });
-        const isolatedModels = removeDisabled([...baseMergedModels, ...extras])
+        const isolatedModels = [...baseMergedModels, ...extras]
           .filter((m) => isModelAllowedOnConnection(conn, m.id))
           .map((m) => ({ ...m, value: `${scopedAlias}/${m.id}` }));
 
@@ -664,7 +662,7 @@ export function buildModelGroups({
           providerInfo,
         });
         const kindFilteredBase = filterByKind(dedupedMerged);
-        let isolatedModels = removeDisabled(filterByKind([...dedupedMerged, ...extras]))
+        let isolatedModels = filterByKind([...dedupedMerged, ...extras])
           .filter((m) => isModelAllowedOnConnection(conn, m.id))
           .map((m) => ({ ...m, value: `${scopedAlias}/${m.id}` }));
 
@@ -677,7 +675,6 @@ export function buildModelGroups({
           const supports = (providerInfo.serviceKinds || ["llm"]).includes(kindFilter);
           if (
             supports &&
-            !disabledIds.has(providerId) &&
             isModelAllowedOnConnection(conn, null, { isProviderAsModel: true, providerId })
           ) {
             isolatedModels = [{

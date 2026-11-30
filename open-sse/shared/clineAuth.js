@@ -1,4 +1,4 @@
-// Keep upstream Cline client-version headers pinned so IR-Gateway's 0.0.1 app version
+// Keep upstream Cline client-version headers pinned so IR-Gateway's app version
 // never triggers upstream minimum-client-version rejections.
 const APP_VERSION = "0.5.123";
 

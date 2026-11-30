@@ -791,9 +791,10 @@ export async function buildModelsList(kindFilter, options = {}) {
 
       const staticAlias = PROVIDER_ID_TO_ALIAS[providerId] || providerId;
       if (
-        isDisabled(providerAlias, modelId) ||
-        isDisabled(staticAlias, modelId) ||
-        isDisabled(providerId, modelId)
+        !hasAccountTag &&
+        (isDisabled(providerAlias, modelId) ||
+          isDisabled(staticAlias, modelId) ||
+          isDisabled(providerId, modelId))
       ) {
         continue;
       }

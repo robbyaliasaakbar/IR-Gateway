@@ -1,6 +1,6 @@
-# Docker — IR-Gateway (`v0.0.1`)
+# Docker — IR-Gateway (`v0.0.2`)
 
-Build and run **IR-Gateway** (`v0.0.1`) in a Docker container from this repository source.
+Build and run **IR-Gateway** (`v0.0.2`) in a Docker container from this repository source.
 
 > **Deployment note:** For NAT VPS / Cloudflare Tunnel deployments, running the CLI/PM2 standalone package bound to `127.0.0.1:10128` is usually lighter than Docker. Use Docker only if you explicitly want container isolation.
 
@@ -9,7 +9,7 @@ Build and run **IR-Gateway** (`v0.0.1`) in a Docker container from this reposito
 ## 1. Build image locally
 
 ```bash
-docker build -t ir-gateway:0.0.1 .
+docker build -t ir-gateway:0.0.2 .
 ```
 
 The `Dockerfile` uses official Alpine and npm registries by default. Regional mirrors can be supplied when needed:
@@ -18,7 +18,7 @@ The `Dockerfile` uses official Alpine and npm registries by default. Regional mi
 docker build \
   --build-arg ALPINE_MIRROR=mirrors.aliyun.com \
   --build-arg NPM_REGISTRY=https://registry.npmmirror.com/ \
-  -t ir-gateway:0.0.1 .
+  -t ir-gateway:0.0.2 .
 ```
 
 ---
@@ -38,7 +38,7 @@ docker run -d \
   -e INITIAL_PASSWORD="replace-with-a-strong-password" \
   -e AUTH_COOKIE_SECURE=true \
   --name ir-gateway \
-  ir-gateway:0.0.1
+  ir-gateway:0.0.2
 ```
 
 > Inside the container `HOSTNAME=0.0.0.0` is required so Docker port forwarding (`127.0.0.1:10128:10128`) can reach the container, while `-p 127.0.0.1:10128:10128` keeps the host machine bound strictly to loopback.
@@ -91,7 +91,7 @@ $DATA_DIR/
 | `HOSTNAME` | `0.0.0.0` | Listen inside container bridge (pair with `-p 127.0.0.1:10128:10128` on host) |
 | `DATA_DIR` | `/app/data` | Persistent SQLite & runtime directory |
 | `JWT_SECRET` | Random 64-hex string | Signs dashboard session JWT cookies |
-| `INITIAL_PASSWORD` | Strong password | First-boot dashboard password (override default `123456`) |
+| `INITIAL_PASSWORD` | Strong password | First-boot dashboard password (override default `11111111`) |
 | `AUTH_COOKIE_SECURE` | `true` (behind HTTPS tunnel) | Forces `Secure` flag on `auth_token` cookie |
 | `REQUIRE_API_KEY` | `true` | Require API key on `/v1/*` even on loopback (recommended behind reverse proxy) |
 | `BASE_URL` | `https://your-domain.tld` | Public origin for SAML/OIDC & external callbacks |
@@ -106,7 +106,7 @@ The image does not bundle Python or Headroom. To run Headroom alongside `IR-Gate
 services:
   ir-gateway:
     build: .
-    image: ir-gateway:0.0.1
+    image: ir-gateway:0.0.2
     ports:
       - "127.0.0.1:10128:10128"
     volumes:

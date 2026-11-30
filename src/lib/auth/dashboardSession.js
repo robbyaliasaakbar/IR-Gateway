@@ -5,8 +5,9 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { DATA_DIR } from "@/lib/dataDir";
 import { getSettings } from "@/lib/localDb";
+import { DEFAULT_DASHBOARD_PASSWORD } from "@/shared/constants/config";
 
-const DEFAULT_PASSWORD = "123456";
+const DEFAULT_PASSWORD = DEFAULT_DASHBOARD_PASSWORD;
 const SESSION_MAX_AGE_SEC = 24 * 60 * 60;
 
 function loadJwtSecret() {

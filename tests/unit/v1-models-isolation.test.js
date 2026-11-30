@@ -320,6 +320,44 @@ describe("/v1/models clean isolation behavior", () => {
       },
     });
   });
+
+  it("keeps @accountTag aliases published even when disabledModels disables the shared pool model", async () => {
+    db.getProviderConnections.mockResolvedValue([
+      {
+        id: "ag-iso",
+        provider: "antigravity",
+        isActive: true,
+        accountTag: "indeepcleaningid",
+        isolated: true,
+        allowedModels: ["gemini-4-hydrogen-low"],
+      },
+      {
+        id: "ag-shared",
+        provider: "antigravity",
+        isActive: true,
+        accountTag: "shared",
+        isolated: false,
+        allowedModels: ["gemini-4-hydrogen-low", "gemini-4-hydrogen-high"],
+      },
+    ]);
+    db.getModelAliases.mockResolvedValue({
+      "mindi-iso-low": "ag@indeepcleaningid/gemini-4-hydrogen-low",
+      "mindi-shared-low": "ag/gemini-4-hydrogen-low",
+      "mindi-shared-high": "ag/gemini-4-hydrogen-high",
+    });
+    disabledDb.getDisabledModels.mockResolvedValue({
+      ag: ["gemini-4-hydrogen-low"],
+    });
+
+    const models = await buildModelsList(["llm"]);
+    const ids = models.map((m) => m.id);
+
+    expect(ids).toContain("mindi-iso-low");
+    expect(ids).not.toContain("mindi-shared-low");
+    expect(ids).toContain("mindi-shared-high");
+    expect(ids).not.toContain("ag/gemini-4-hydrogen-low");
+    expect(ids).toContain("ag/gemini-4-hydrogen-high");
+  });
 });
 
 describe("Tagged provider@accountTag/model in capabilities, capacityAdapter & useModelCaps", () => {

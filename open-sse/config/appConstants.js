@@ -222,7 +222,7 @@ export const OAUTH_ENDPOINTS = {
   github:    { token: PROVIDER_OAUTH["github"]?.tokenUrl, auth: PROVIDER_OAUTH["github"]?.authorizeUrl, deviceCode: PROVIDER_OAUTH["github"]?.deviceCodeUrl },
 };
 
-// Keep upstream Kimi client-version header pinned independently of IR-Gateway's 0.0.1 version.
+// Keep upstream Kimi client-version header pinned independently of IR-Gateway's app version.
 const UPSTREAM_COMPAT_VERSION = "0.5.123";
 function getAppPackageVersion() {
   return UPSTREAM_COMPAT_VERSION;

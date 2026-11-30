@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Card, Button, Input, BrandMark } from "@/shared/components";
+import { DEFAULT_DASHBOARD_PASSWORD } from "@/shared/constants/config";
 
 export default function LoginPage() {
   const [password, setPassword] = useState("");
@@ -10,6 +11,8 @@ export default function LoginPage() {
   const [retryAfter, setRetryAfter] = useState(0);
   const [loading, setLoading] = useState(false);
   const [hasPassword, setHasPassword] = useState(null);
+  const [usingDefaultPassword, setUsingDefaultPassword] = useState(false);
+  const [hasCustomInitialPassword, setHasCustomInitialPassword] = useState(false);
   const [authMode, setAuthMode] = useState("password");
   const [ssoType, setSsoType] = useState("oidc");
   const [oidcConfigured, setOidcConfigured] = useState(false);
@@ -45,6 +48,16 @@ export default function LoginPage() {
             return;
           }
           setHasPassword(!!data.hasPassword);
+          setUsingDefaultPassword(
+            data.usingDefaultPassword !== undefined
+              ? Boolean(data.usingDefaultPassword)
+              : (!data.hasPassword && !data.hasInitialPassword)
+          );
+          setHasCustomInitialPassword(
+            data.hasCustomInitialPassword !== undefined
+              ? Boolean(data.hasCustomInitialPassword)
+              : (!data.hasPassword && Boolean(data.hasInitialPassword))
+          );
           setAuthMode(data.authMode || "password");
           setSsoType(data.ssoType || "oidc");
           setOidcConfigured(data.oidcConfigured === true);
@@ -257,16 +270,28 @@ export default function LoginPage() {
                     {retryAfter > 0 ? `Wait ${retryAfter}s` : "Login"}
                   </Button>
 
-                  <p className="text-[12.5px] text-center text-[#575552] mt-1">
-                    Default password is{" "}
-                    <code className="bg-[#F5F2EB] border border-[#DCD8D0] px-1.5 py-0.5 rounded font-mono text-[#1C1B1A]">
-                      123456
-                    </code>
-                  </p>
-                  {hasPassword === false && (
-                    <div className="rounded-[8px] border border-[#EBD4B4] bg-[#FFF5E8] px-3 py-2 text-[12.5px] text-center text-[#9A5512]">
-                      Security risk: no password set. You will be asked to set one when logging in remotely.
-                    </div>
+                  {usingDefaultPassword && (
+                    <>
+                      <p className="text-[12.5px] text-center text-[#575552] mt-1 leading-relaxed">
+                        <span>Sign in with default password</span>{" "}
+                        <code className="bg-[#F5F2EB] border border-[#DCD8D0] px-1.5 py-0.5 rounded font-mono text-[#1C1B1A]">
+                          {DEFAULT_DASHBOARD_PASSWORD}
+                        </code>{" "}
+                        <span>and change it in your dashboard.</span>
+                      </p>
+                      <div className="rounded-[8px] border border-[#EBD4B4] bg-[#FFF5E8] px-3 py-2 text-[12.5px] text-center text-[#9A5512]">
+                        Security risk: default password is active. Change it in Profile settings once logged in.
+                      </div>
+                    </>
+                  )}
+                  {hasCustomInitialPassword && (
+                    <p className="text-[12.5px] text-center text-[#575552] mt-1 leading-relaxed">
+                      <span>Sign in using your configured</span>{" "}
+                      <code className="bg-[#F5F2EB] border border-[#DCD8D0] px-1.5 py-0.5 rounded font-mono text-[#1C1B1A]">
+                        .env
+                      </code>{" "}
+                      <span>password.</span>
+                    </p>
                   )}
                 </form>
               ) : (

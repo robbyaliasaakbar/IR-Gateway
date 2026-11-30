@@ -31,6 +31,9 @@ export const UPDATER_CONFIG = {
   appPort: 10128,
 };
 
+// Default fallback password when neither DB password nor INITIAL_PASSWORD env is set
+export const DEFAULT_DASHBOARD_PASSWORD = "11111111";
+
 // Theme configuration (locked to single Warm Paper × Obsidian mode)
 export const THEME_CONFIG = {
   storageKey: "theme",

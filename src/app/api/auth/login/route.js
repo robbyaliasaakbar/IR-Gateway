@@ -3,6 +3,7 @@ import { getSettings } from "@/lib/localDb";
 import bcrypt from "bcryptjs";
 import { cookies } from "next/headers";
 import { setDashboardAuthCookie } from "@/lib/auth/dashboardSession";
+import { DEFAULT_DASHBOARD_PASSWORD } from "@/shared/constants/config";
 import { isOidcConfigured } from "@/lib/auth/oidc";
 import { isSamlConfigured } from "@/lib/auth/saml.js";
 import { checkLock, recordFail, recordSuccess, getClientIp } from "@/lib/auth/loginLimiter";
@@ -37,7 +38,7 @@ export async function POST(request) {
       return NextResponse.json({ error: "Dashboard access via tunnel is disabled" }, { status: 403 });
     }
 
-    // Default password is '123456' if not set
+    // Default password is '11111111' if not set
     const storedHash = settings.password;
 
     if (settings.authMode === "sso" || settings.authMode === "saml" || settings.authMode === "oidc") {
@@ -55,7 +56,7 @@ export async function POST(request) {
       isValid = await bcrypt.compare(password, storedHash);
     } else {
       // Use env var or default
-      const initialPassword = process.env.INITIAL_PASSWORD || "123456";
+      const initialPassword = process.env.INITIAL_PASSWORD || DEFAULT_DASHBOARD_PASSWORD;
       isValid = password === initialPassword;
     }
 
@@ -64,12 +65,14 @@ export async function POST(request) {
 
       // Default password still in use on a remote client → force a password
       // change before the dashboard is exposed remotely (keeps local UX intact).
+      const envPassword = process.env.INITIAL_PASSWORD || "";
+      const isUsingDefaultFallback = !envPassword || envPassword === DEFAULT_DASHBOARD_PASSWORD;
       const mustChangePassword =
-        !storedHash && !process.env.INITIAL_PASSWORD && !isLocalRequest(request);
+        !storedHash && isUsingDefaultFallback && !isLocalRequest(request);
 
       if (mustChangePassword) {
         // Do NOT issue a session token: a fresh install's default password is
-        // public knowledge ("123456"), so handing out a valid JWT would let any
+        // public knowledge ("11111111"), so handing out a valid JWT would let any
         // remote attacker authenticate and (e.g.) PATCH /api/settings to disable
         // authentication entirely (CVE-2026-56679 class). Require the password
         // to be changed first.
