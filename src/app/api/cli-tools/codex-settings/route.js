@@ -17,33 +17,56 @@ const getCodexAuthPath = () => path.join(getCodexDir(), "auth.json");
 // Flatten confbox-parsed TOML into a writable object, preserving nested tables
 const parsedToWritable = (obj) => obj ?? {};
 
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const isSafePropertyKey = (key) =>
+  typeof key === "string" &&
+  key.length > 0 &&
+  key !== "__proto__" &&
+  key !== "constructor" &&
+  key !== "prototype";
 
 // Set a nested key from a flat dotted path, creating intermediate objects as needed
 const setNestedSection = (obj, dottedKey, value) => {
-  const keys = dottedKey.split(".");
-  if (keys.some((k) => FORBIDDEN_KEYS.has(k))) return;
+  const keys = String(dottedKey || "").split(".");
+  if (keys.some((k) => !isSafePropertyKey(k))) return;
   let cur = obj;
   for (let i = 0; i < keys.length - 1; i++) {
-    if (!Object.prototype.hasOwnProperty.call(cur, keys[i]) || cur[keys[i]] == null || typeof cur[keys[i]] !== "object") {
-      cur[keys[i]] = Object.create(null);
+    const k = keys[i];
+    if (k === "__proto__" || k === "constructor" || k === "prototype") return;
+    if (!Object.prototype.hasOwnProperty.call(cur, k) || cur[k] == null || typeof cur[k] !== "object") {
+      Object.defineProperty(cur, k, {
+        value: Object.create(null),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
     }
-    cur = cur[keys[i]];
+    cur = cur[k];
   }
-  cur[keys[keys.length - 1]] = value;
+  const lastKey = keys[keys.length - 1];
+  if (lastKey === "__proto__" || lastKey === "constructor" || lastKey === "prototype") return;
+  Object.defineProperty(cur, lastKey, {
+    value,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  });
 };
 
 // Delete a nested key from a flat dotted path
 const deleteNestedSection = (obj, dottedKey) => {
-  const keys = dottedKey.split(".");
-  if (keys.some((k) => FORBIDDEN_KEYS.has(k))) return;
+  const keys = String(dottedKey || "").split(".");
+  if (keys.some((k) => !isSafePropertyKey(k))) return;
   let cur = obj;
   for (let i = 0; i < keys.length - 1; i++) {
-    if (!Object.prototype.hasOwnProperty.call(cur, keys[i])) return;
-    cur = cur[keys[i]];
-    if (cur == null) return;
+    const k = keys[i];
+    if (!Object.prototype.hasOwnProperty.call(cur, k)) return;
+    cur = cur[k];
+    if (cur == null || typeof cur !== "object") return;
   }
-  delete cur[keys[keys.length - 1]];
+  const lastKey = keys[keys.length - 1];
+  if (Object.prototype.hasOwnProperty.call(cur, lastKey)) {
+    delete cur[lastKey];
+  }
 };
 
 // Check if codex CLI is installed (via which/where or config file exists)

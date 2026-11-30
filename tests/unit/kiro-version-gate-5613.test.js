@@ -44,8 +44,9 @@ function headerValue(headers, name) {
 function expectCurrentIdentity(headers) {
   const ua = headerValue(headers, "user-agent");
   const amz = headerValue(headers, "x-amz-user-agent");
-  expect(ua).toMatch(new RegExp(`KiroIDE-${KIRO_IDE_VERSION.replace(/\./g, "\\.")}-[0-9a-f]{64}$`));
-  expect(amz).toMatch(new RegExp(`^aws-sdk-js/1\\.0\\.0 KiroIDE-${KIRO_IDE_VERSION.replace(/\./g, "\\.")}-[0-9a-f]{64}$`));
+  const escapedVer = KIRO_IDE_VERSION.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  expect(ua).toMatch(new RegExp(`KiroIDE-${escapedVer}-[0-9a-f]{64}$`));
+  expect(amz).toMatch(new RegExp(`^aws-sdk-js/1\\.0\\.0 KiroIDE-${escapedVer}-[0-9a-f]{64}$`));
   expect(ua).not.toContain("kiro-ide/");
   return { ua, amz };
 }

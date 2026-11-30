@@ -47,6 +47,8 @@ export default {
 };
 `;
 
+const SAFE_CF_IDENTIFIER_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+
 // POST /api/proxy-pools/cloudflare-deploy
 export async function POST(request) {
   try {
@@ -59,8 +61,15 @@ export async function POST(request) {
       return NextResponse.json({ error: "Cloudflare Account ID and API Token are required" }, { status: 400 });
     }
 
+    if (!SAFE_CF_IDENTIFIER_RE.test(accountId) || !SAFE_CF_IDENTIFIER_RE.test(projectName)) {
+      return NextResponse.json({ error: "Invalid Cloudflare Account ID or project name" }, { status: 400 });
+    }
+
+    const encodedAccountId = encodeURIComponent(accountId);
+    const encodedProjectName = encodeURIComponent(projectName);
+
     // 1. Upload Worker Script
-    const workerScriptUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/scripts/${projectName}`;
+    const workerScriptUrl = `https://api.cloudflare.com/client/v4/accounts/${encodedAccountId}/workers/scripts/${encodedProjectName}`;
 
     const { body: uploadBody, contentType: uploadContentType } = buildCloudflareWorkerUploadRequest({
       scriptName: "index.js",
@@ -108,7 +117,7 @@ export async function POST(request) {
 
     // 3. Get the workers.dev subdomain for the account to construct the final URL
     let deployUrl = "";
-    const subdomainRes = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/subdomain`, {
+    const subdomainRes = await fetch(`https://api.cloudflare.com/client/v4/accounts/${encodedAccountId}/workers/subdomain`, {
       method: "GET",
       headers: {
         Authorization: `Bearer ${apiToken}`,

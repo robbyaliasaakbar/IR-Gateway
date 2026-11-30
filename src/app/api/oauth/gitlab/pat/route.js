@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createProviderConnection } from "@/models";
+import { fetchPublic, trimTrailingSlashes } from "@/shared/utils/ssrfGuard.js";
+import { isLocalRequest } from "@/dashboardGuard";
 
 const GITLAB_DEFAULT_BASE = "https://gitlab.com";
 
@@ -21,12 +23,39 @@ export async function POST(request) {
       return NextResponse.json({ error: "Personal Access Token is required" }, { status: 400 });
     }
 
-    const base = (baseUrl?.trim() || GITLAB_DEFAULT_BASE).replace(/\/$/, "");
+    const rawBase = typeof baseUrl === "string" && baseUrl.trim() ? baseUrl.trim() : GITLAB_DEFAULT_BASE;
+    let parsedBase;
+    try {
+      parsedBase = new URL(rawBase);
+    } catch {
+      return NextResponse.json({ error: "Invalid GitLab base URL" }, { status: 400 });
+    }
+    if (
+      (parsedBase.protocol !== "https:" && parsedBase.protocol !== "http:") ||
+      parsedBase.username ||
+      parsedBase.password
+    ) {
+      return NextResponse.json({ error: "Invalid GitLab base URL" }, { status: 400 });
+    }
+    const base = `${parsedBase.origin}${trimTrailingSlashes(parsedBase.pathname)}`;
 
-    // Verify token by fetching current user
-    const userRes = await fetch(`${base}/api/v4/user`, {
-      headers: { "Private-Token": token.trim(), Accept: "application/json" },
-    });
+    // Verify token by fetching current user (SSRF-guarded for remote callers)
+    let userRes;
+    try {
+      userRes = await fetchPublic(
+        `${base}/api/v4/user`,
+        {
+          headers: { "Private-Token": token.trim(), Accept: "application/json" },
+          signal: AbortSignal.timeout(10000),
+        },
+        { allowLocal: isLocalRequest(request) }
+      );
+    } catch (err) {
+      if (typeof err?.message === "string" && err.message.startsWith("Blocked URL:")) {
+        return NextResponse.json({ error: "URL not allowed" }, { status: 400 });
+      }
+      throw err;
+    }
 
     if (!userRes.ok) {
       const err = await userRes.text();

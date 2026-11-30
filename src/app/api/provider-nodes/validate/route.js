@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { assertPublicUrl } from "@/shared/utils/ssrfGuard.js";
+import { assertPublicUrl, fetchPublic, trimTrailingSlashes } from "@/shared/utils/ssrfGuard.js";
 import { isLocalRequest } from "@/dashboardGuard";
 
-// Fetch with timeout wrapper
-const fetchWithTimeout = (url, options, timeout = 10000) => {
+// Fetch with timeout wrapper + SSRF redirect/DNS guard
+const fetchWithTimeout = (url, options, timeout = 10000, allowLocal = false) => {
   return Promise.race([
-    fetch(url, options),
-    new Promise((_, reject) => 
+    fetchPublic(url, options, { allowLocal }),
+    new Promise((_, reject) =>
       setTimeout(() => reject(new Error("Request timeout")), timeout)
     )
   ]);
@@ -67,7 +67,8 @@ export async function POST(request) {
     }
 
     // SSRF guard for remote callers; local host keeps self-hosted nodes (e.g. ollama-local)
-    if (!isLocalRequest(request)) {
+    const allowLocal = isLocalRequest(request);
+    if (!allowLocal) {
       try {
         assertPublicUrl(baseUrl);
       } catch {
@@ -75,9 +76,11 @@ export async function POST(request) {
       }
     }
 
+    const cleanBase = trimTrailingSlashes(baseUrl.trim());
+
     // Custom Embedding Validation - test POST /embeddings directly
     if (type === "custom-embedding") {
-      const normalizedBase = baseUrl.trim().replace(/\/$/, "");
+      const normalizedBase = cleanBase;
       if (!modelId?.trim()) {
         return NextResponse.json({ valid: false, error: "Model ID required for embedding validation" });
       }
@@ -88,7 +91,7 @@ export async function POST(request) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({ model: modelId.trim(), input: "ping" })
-      });
+      }, 10000, allowLocal);
       if (embedRes.ok) {
         const data = await embedRes.json().catch(() => null);
         const dims = Array.isArray(data?.data?.[0]?.embedding) ? data.data[0].embedding.length : null;
@@ -107,7 +110,7 @@ export async function POST(request) {
 
     // Anthropic Compatible Validation
     if (type === "anthropic-compatible") {
-      let normalizedBase = baseUrl.trim().replace(/\/$/, "");
+      let normalizedBase = cleanBase;
       if (normalizedBase.endsWith("/messages")) {
         normalizedBase = normalizedBase.slice(0, -9);
       }
@@ -120,7 +123,7 @@ export async function POST(request) {
           "anthropic-version": "2023-06-01",
           "Authorization": `Bearer ${apiKey}`
         }
-      });
+      }, 10000, allowLocal);
 
       if (res.ok) return NextResponse.json({ valid: true });
 
@@ -144,7 +147,7 @@ export async function POST(request) {
             messages: [{ role: "user", content: "ping" }],
             max_tokens: 1
           })
-        });
+        }, 10000, allowLocal);
         if (chatRes.ok) {
           return NextResponse.json({ valid: true, method: "chat" });
         }
@@ -159,10 +162,10 @@ export async function POST(request) {
     }
 
     // OpenAI Compatible Validation (Default)
-    const modelsUrl = `${baseUrl.replace(/\/$/, "")}/models`;
+    const modelsUrl = `${cleanBase}/models`;
     const res = await fetchWithTimeout(modelsUrl, {
       headers: { "Authorization": `Bearer ${apiKey}` },
-    });
+    }, 10000, allowLocal);
 
     if (res.ok) return NextResponse.json({ valid: true });
 
@@ -173,7 +176,7 @@ export async function POST(request) {
 
     // Fallback: try chat/completions if modelId provided
     if (modelId) {
-      const chatRes = await fetchWithTimeout(`${baseUrl.replace(/\/$/, "")}/chat/completions`, {
+      const chatRes = await fetchWithTimeout(`${cleanBase}/chat/completions`, {
         method: "POST",
         headers: {
           "Authorization": `Bearer ${apiKey}`,
@@ -184,7 +187,7 @@ export async function POST(request) {
           messages: [{ role: "user", content: "ping" }],
           max_tokens: 1
         })
-      });
+      }, 10000, allowLocal);
       if (chatRes.ok) {
         return NextResponse.json({ valid: true, method: "chat" });
       }
@@ -197,6 +200,9 @@ export async function POST(request) {
 
     return NextResponse.json({ valid: false, error: getModelsErrorMessage(res.status) });
   } catch (error) {
+    if (typeof error?.message === "string" && error.message.startsWith("Blocked URL:")) {
+      return NextResponse.json({ error: "URL not allowed" }, { status: 400 });
+    }
     const errorMessage = getErrorMessage(error);
     console.error("Error validating provider node:", {
       message: error.message,

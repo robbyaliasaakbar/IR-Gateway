@@ -13,6 +13,7 @@ import {
   initDbHooks,
 } from "@/mitm/manager";
 import { getSettings, updateSettings } from "@/lib/localDb";
+import { trimTrailingSlashes } from "@/shared/utils/ssrfGuard.js";
 
 initDbHooks(getSettings, updateSettings);
 
@@ -22,7 +23,7 @@ function normalizeMitmRouterBaseUrlInput(input) {
   if (input == null || String(input).trim() === "") {
     return DEFAULT_MITM_ROUTER_BASE;
   }
-  const t = String(input).trim().replace(/\/+$/, "");
+  const t = trimTrailingSlashes(String(input).trim());
   let u;
   try {
     u = new URL(t);

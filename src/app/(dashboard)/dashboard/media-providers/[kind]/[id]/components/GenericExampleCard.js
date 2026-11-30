@@ -28,12 +28,28 @@ function getImageEditDefaults(providerId, modelId) {
   return {};
 }
 
+const ALLOWED_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp|gif|bmp|avif);base64,([A-Za-z0-9+/=]+)$/i;
+const RAW_BASE64_RE = /^([A-Za-z0-9+/=]{16,})$/;
+
 function toImagePreviewSrc(value) {
   const trimmed = typeof value === "string" ? value.trim() : "";
   if (!trimmed) return "";
-  if (/^data:image\/(?:png|jpeg|jpg|webp|gif|bmp|avif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) return trimmed;
-  if (/^https?:\/\//i.test(trimmed)) return trimmed;
-  if (/^[A-Za-z0-9+/=]{16,}$/.test(trimmed)) return `data:image/png;base64,${trimmed}`;
+  const dataMatch = trimmed.match(ALLOWED_DATA_IMAGE_RE);
+  if (dataMatch) {
+    return `data:image/${dataMatch[1].toLowerCase()};base64,${dataMatch[2]}`;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      return `${parsed.origin}${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Not a full URL
+  }
+  const rawMatch = trimmed.match(RAW_BASE64_RE);
+  if (rawMatch) {
+    return `data:image/png;base64,${rawMatch[1]}`;
+  }
   return "";
 }
 

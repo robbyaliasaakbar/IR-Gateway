@@ -14,6 +14,10 @@ import {
   isNousApiKeyAccepted,
 } from "open-sse/services/nous.js";
 import { normalizeProviderId } from "@/lib/providerNormalization";
+import { fetchPublic, trimTrailingSlashes } from "@/shared/utils/ssrfGuard.js";
+
+const SAFE_CF_ACCOUNT_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+const SAFE_AZURE_SEG_RE = /^[a-zA-Z0-9._-]{1,128}$/;
 
 // Probe a webSearch/webFetch provider using its searchConfig/fetchConfig.
 // Returns true if API key is accepted (status !== 401 && !== 403).
@@ -163,7 +167,7 @@ export async function POST(request) {
           return NextResponse.json({ error: "Anthropic Compatible node not found" }, { status: 404 });
         }
 
-        let normalizedBase = node.baseUrl?.trim().replace(/\/$/, "") || "";
+        let normalizedBase = trimTrailingSlashes(node.baseUrl?.trim() || "");
         if (normalizedBase.endsWith("/messages")) {
           normalizedBase = normalizedBase.slice(0, -9); // remove /messages
         }
@@ -196,11 +200,16 @@ export async function POST(request) {
 
       if (provider === "cloudflare-ai") {
         const { providerSpecificData } = body;
-        const accountId = providerSpecificData?.accountId;
+        const accountId = typeof providerSpecificData?.accountId === "string"
+          ? providerSpecificData.accountId.trim()
+          : "";
         if (!accountId) {
           return NextResponse.json({ valid: false, error: "Missing Account ID" });
         }
-        const url = `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`;
+        if (!SAFE_CF_ACCOUNT_RE.test(accountId)) {
+          return NextResponse.json({ valid: false, error: "Invalid Account ID" });
+        }
+        const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/v1/chat/completions`;
         const cfRes = await fetch(url, {
           method: "POST",
           headers: { "Authorization": `Bearer ${apiKey}`, "Content-Type": "application/json" },
@@ -219,26 +228,61 @@ export async function POST(request) {
 
       if (provider === "azure") {
         const { providerSpecificData } = body;
-        const endpoint = (providerSpecificData?.azureEndpoint || "").replace(/\/$/, "");
-        const deployment = providerSpecificData?.deployment || "gpt-4";
-        const apiVersion = providerSpecificData?.apiVersion || "2024-10-01-preview";
+        const rawEndpoint = typeof providerSpecificData?.azureEndpoint === "string"
+          ? providerSpecificData.azureEndpoint.trim()
+          : "";
+        const deployment = String(providerSpecificData?.deployment || "gpt-4").trim();
+        const apiVersion = String(providerSpecificData?.apiVersion || "2024-10-01-preview").trim();
         const organization = providerSpecificData?.organization;
 
-        const url = `${endpoint}/openai/deployments/${deployment}/chat/completions?api-version=${apiVersion}`;
+        let parsedEndpoint;
+        try {
+          parsedEndpoint = new URL(rawEndpoint);
+        } catch {
+          return NextResponse.json({ valid: false, error: "Invalid Azure endpoint URL" });
+        }
+        if (
+          (parsedEndpoint.protocol !== "https:" && parsedEndpoint.protocol !== "http:") ||
+          parsedEndpoint.username ||
+          parsedEndpoint.password
+        ) {
+          return NextResponse.json({ valid: false, error: "Invalid Azure endpoint URL" });
+        }
+        if (
+          !SAFE_AZURE_SEG_RE.test(deployment) ||
+          deployment.includes("..") ||
+          !SAFE_AZURE_SEG_RE.test(apiVersion) ||
+          apiVersion.includes("..")
+        ) {
+          return NextResponse.json({ valid: false, error: "Invalid Azure configuration" });
+        }
+
+        const cleanPath = trimTrailingSlashes(parsedEndpoint.pathname);
+        const url = `${parsedEndpoint.origin}${cleanPath}/openai/deployments/${encodeURIComponent(deployment)}/chat/completions?api-version=${encodeURIComponent(apiVersion)}`;
         const headers = {
           "api-key": apiKey,
           "Content-Type": "application/json",
         };
         if (organization) headers["OpenAI-Organization"] = organization;
 
-        const azureRes = await fetch(url, {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            messages: [{ role: "user", content: "test" }],
-            max_tokens: 1,
-          }),
-        });
+        let azureRes;
+        try {
+          azureRes = await fetchPublic(url, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              messages: [{ role: "user", content: "test" }],
+              max_tokens: 1,
+            }),
+            signal: AbortSignal.timeout(10000),
+          });
+        } catch (err) {
+          const isBlocked = typeof err?.message === "string" && err.message.startsWith("Blocked URL:");
+          return NextResponse.json({
+            valid: false,
+            error: isBlocked ? "Invalid Azure endpoint URL" : (err?.message || "Failed to reach Azure endpoint"),
+          });
+        }
         isValid = azureRes.status !== 401 && azureRes.status !== 403;
         return NextResponse.json({
           valid: isValid,

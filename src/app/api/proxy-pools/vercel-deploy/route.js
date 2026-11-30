@@ -2,6 +2,15 @@ import { NextResponse } from "next/server";
 import { createProxyPool } from "@/models";
 
 const VERCEL_API = "https://api.vercel.com";
+const SAFE_VERCEL_ID_RE = /^[a-zA-Z0-9._-]{1,128}$/;
+
+function assertSafeVercelId(value, label) {
+  const str = String(value ?? "").trim();
+  if (!SAFE_VERCEL_ID_RE.test(str) || str.includes("..")) {
+    throw new Error(`Invalid ${label}`);
+  }
+  return str;
+}
 
 // Relay function source code deployed to Vercel
 // Forwards requests to target URL specified in x-relay-target header
@@ -41,9 +50,10 @@ export default async function handler(req) {
 `;
 
 async function pollDeployment(deploymentId, token, maxMs = 120000) {
+  const safeDeploymentId = encodeURIComponent(assertSafeVercelId(deploymentId, "deployment ID"));
   const start = Date.now();
   while (Date.now() - start < maxMs) {
-    const res = await fetch(`${VERCEL_API}/v13/deployments/${deploymentId}`, {
+    const res = await fetch(`${VERCEL_API}/v13/deployments/${safeDeploymentId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
@@ -65,6 +75,10 @@ export async function POST(request) {
 
     if (!vercelToken) {
       return NextResponse.json({ error: "Vercel API token is required" }, { status: 400 });
+    }
+
+    if (!SAFE_VERCEL_ID_RE.test(projectName) || projectName.includes("..")) {
+      return NextResponse.json({ error: "Invalid Vercel project name" }, { status: 400 });
     }
 
     // Deploy relay function to Vercel
@@ -111,8 +125,8 @@ export async function POST(request) {
     const deploymentId = deployment.id || deployment.uid;
 
     // Disable deployment protection (Vercel Authentication)
-    const projectId = deployment.projectId || projectName;
-    await fetch(`${VERCEL_API}/v9/projects/${projectId}`, {
+    const projectId = assertSafeVercelId(deployment.projectId || projectName, "project ID");
+    await fetch(`${VERCEL_API}/v9/projects/${encodeURIComponent(projectId)}`, {
       method: "PATCH",
       headers: {
         Authorization: `Bearer ${vercelToken}`,

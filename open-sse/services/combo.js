@@ -617,7 +617,9 @@ export async function handleComboChat({
       if (comboStrategy === "smart" && sessionId && modelStr === activeStickyModel) {
         clearStickyComboSession(comboName, sessionId);
       }
-      lastError = error.message || String(error);
+      lastError = typeof error?.message === "string" && error.message.trim()
+        ? error.message.trim().split(/[\r\n]/)[0].slice(0, 300)
+        : "Combo model error";
       if (!lastStatus) lastStatus = 500;
       log.warn("COMBO", `Model ${modelStr} threw error, trying next`, { error: lastError });
     }

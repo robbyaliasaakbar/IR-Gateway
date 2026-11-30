@@ -85,6 +85,16 @@ jobs:
             tests/unit/key-access-migration.test.js \
             tests/unit/commandcode-live-models.test.js \
             tests/unit/security-audit.test.js \
+            tests/unit/security-hardening-v2.test.js \
+            tests/unit/hermes-yaml.test.js \
+            tests/unit/ssrf-guard-hardening.test.js \
+            tests/unit/cowork-mcp-ssrf-guard.test.js \
+            tests/unit/search-ssrf-guard.test.js \
+            tests/unit/mimo-free.test.js \
+            tests/unit/fal-provider-validation.test.js \
+            tests/unit/nous-provider-routes.test.js \
+            tests/unit/combo-routing.test.js \
+            tests/unit/dashboard-guard.test.js \
             tests/unit/usage-api-key-attribution.test.js \
             tests/unit/antigravity-oauth-client.test.js \
             tests/unit/windsurf-executor.test.js \

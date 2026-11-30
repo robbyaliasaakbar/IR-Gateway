@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { createProviderConnection } from "@/models";
+import { fetchPublic, trimTrailingSlashes } from "@/shared/utils/ssrfGuard.js";
+import { isLocalRequest } from "@/dashboardGuard";
+
+const DEFAULT_MIMO_BASE_URL = "https://api.xiaomimimo.com/v1";
 
 /**
  * POST /api/oauth/xiaomi-mimo/api-key
@@ -29,27 +33,46 @@ export async function POST(request) {
       );
     }
 
-    const effectiveBaseUrl = (baseUrl || "https://api.xiaomimimo.com/v1").replace(/\/+$/, "");
+    const rawBaseUrl = typeof baseUrl === "string" && baseUrl.trim() ? baseUrl.trim() : DEFAULT_MIMO_BASE_URL;
+    let parsedBase;
+    try {
+      parsedBase = new URL(rawBaseUrl);
+    } catch {
+      return NextResponse.json({ error: "Invalid base URL" }, { status: 400 });
+    }
+    const allowLocal = isLocalRequest(request);
+    const allowedProtocol = parsedBase.protocol === "https:" || (allowLocal && parsedBase.protocol === "http:");
+    if (!allowedProtocol || parsedBase.username || parsedBase.password) {
+      return NextResponse.json({ error: "Invalid base URL" }, { status: 400 });
+    }
+    const effectiveBaseUrl = `${parsedBase.origin}${trimTrailingSlashes(parsedBase.pathname)}`;
 
     // Validate the key against the models endpoint (skipped for session-only)
     let validated = false;
     let modelCount = 0;
     if (key) {
       try {
-        const resp = await fetch(`${effectiveBaseUrl}/models`, {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${key}`,
-            "X-Mimo-Source": "mimocode-cli",
+        const resp = await fetchPublic(
+          `${effectiveBaseUrl}/models`,
+          {
+            method: "GET",
+            headers: {
+              Authorization: `Bearer ${key}`,
+              "X-Mimo-Source": "mimocode-cli",
+            },
+            signal: AbortSignal.timeout(10000),
           },
-          signal: AbortSignal.timeout(10000),
-        });
+          { allowLocal }
+        );
         if (resp.ok) {
           const data = await resp.json();
           modelCount = Array.isArray(data?.data) ? data.data.length : 0;
           validated = true;
         }
-      } catch {
+      } catch (err) {
+        if (typeof err?.message === "string" && err.message.startsWith("Blocked URL:")) {
+          return NextResponse.json({ error: "URL not allowed" }, { status: 400 });
+        }
         // Network error — still allow import (key may be valid but network blocked)
       }
     }
