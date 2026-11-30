@@ -51,7 +51,7 @@ describe("IR-Gateway rebrand & local endpoints", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toEqual({
-      currentVersion: "0.0.2",
+      currentVersion: "0.0.3",
       latestVersion: null,
       hasUpdate: false,
       appName: "IR-Gateway",
@@ -199,12 +199,12 @@ describe("IR-Gateway rebrand & local endpoints", () => {
     const cliVersion = execFileSync(process.execPath, [path.join(repoRoot, "cli/cli.js"), "--version"], {
       encoding: "utf8",
     }).trim();
-    expect(cliVersion).toBe("0.0.2");
+    expect(cliVersion).toBe("0.0.3");
 
     const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "package.json"), "utf8"));
     const cliPkg = JSON.parse(fs.readFileSync(path.join(repoRoot, "cli/package.json"), "utf8"));
-    expect(pkg.version).toBe("0.0.2");
-    expect(cliPkg.version).toBe("0.0.2");
+    expect(pkg.version).toBe("0.0.3");
+    expect(cliPkg.version).toBe("0.0.3");
     expect(pkg.scripts.dev).toContain("--hostname 127.0.0.1 --port 10128");
     expect(pkg.scripts.start).toContain("--hostname 127.0.0.1 --port 10128");
 

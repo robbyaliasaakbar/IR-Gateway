@@ -4,6 +4,18 @@ Catatan rilis **`IR-Gateway`** (branch `main`, berbasis mesin upstream `9router`
 
 ---
 
+## v0.0.3 (2026-12-01) — Audit Keamanan, Kebersihan Kode, & Otomasi CI
+- **Pembersihan Kunci Dead-Code Secret Scanning (`src/lib/oauth/constants/oauth.js`, `open-sse/providers/registry/windsurf.js`):**
+  - Menghapus `firebaseApiKey` (`AIzaSy...`) dan `firebaseSignInUrl` warisan upstream Windsurf yang tidak pernah dipakai di alur OAuth maupun executor, sekaligus menutup alert Secret Scanning #4 di GitHub.
+- **Masking & Hashing Key Bucket Statistik API Key (`src/lib/db/repos/usageRepo.js`, `tests/unit/usage-api-key-attribution.test.js`):**
+  - Mengubah nama key objek `stats.byApiKey` di `getUsageStats` (baik mode `24h`/`today` maupun `daily`/`overlay`) menjadi `${apiKeyMasked}|${model}|${provider}|<sha256-8hex>` agar raw API key tidak pernah muncul pada payload JSON `/api/usage/*` sementara bucket untuk API key ber-prefix sama tetap terpisah sempurna (`security-audit.test.js` `21/21` lulus).
+- **Kualitas Kode & Otomasi Keamanan Repo (`eslint.config.mjs`, `.github/workflows/ci.yml`, `.github/workflows/codeql.yml`, `.github/dependabot.yml`):**
+  - Menghapus komentar stale `@typescript-eslint/no-require-imports` di `auto-import/route.js` dan `zedCredentials.js` sehingga seluruh 853 file backend/API/SSE/lib/`open-sse` bersih **0 ESLint errors**.
+  - Menambahkan `.github/dependabot.yml` (npm `/`, `/cli`, `/tests` & GitHub Actions), `.github/workflows/ci.yml` (validasi i18n, `npm audit --omit=dev --audit-level=high`, ESLint, 22 suite Vitest, verifikasi CLI & `next build`), serta `.github/workflows/codeql.yml` untuk pemindaian keamanan statis JavaScript/TypeScript.
+- **Kenaikan Versi (`0.0.2` → `0.0.3`):** Menyelaraskan versi paket, tarball (`ir-gateway-0.0.3.tgz`), Docker, dokumentasi, dan unit test.
+
+---
+
 ## v0.0.2 (2026-12-01) — Metadata Dinamis, Isolasi Model Combo, & Perbaikan Login
 - **Kenaikan Versi Rilis (`0.0.1` → `0.0.2`):**
   - Menyelaraskan versi paket (`package.json`, `cli/package.json`), `/api/version`, `IR-Gateway --version`, tarball rilis (`ir-gateway-0.0.2.tgz`), konfigurasi Docker (`Dockerfile`, `docker-compose.yml`, `DOCKER.md`), dokumentasi (`README.md`, `i18n/README.id-ID.md`, `CLAUDE.md`), serta pengujian unit (`tests/unit/ir-gateway-rebrand.test.js`).

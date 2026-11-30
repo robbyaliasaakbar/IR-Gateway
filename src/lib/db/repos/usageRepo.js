@@ -1,4 +1,5 @@
 import { EventEmitter } from "events";
+import crypto from "node:crypto";
 import { getAdapter } from "../driver.js";
 import { parseJson, stringifyJson } from "../helpers/jsonCol.js";
 import { getMeta, setMeta } from "../helpers/metaStore.js";
@@ -8,9 +9,14 @@ import { getPeriodWindowStart, needsPeriodRollover } from "@/shared/utils/keyLim
 function maskApiKey(key) {
   if (!key || typeof key !== "string") return null;
   const trimmed = key.trim();
+  if (!trimmed) return null;
   if (trimmed.length <= 12) return trimmed.charAt(0) + "***";
   // Keep the tail: keys sharing a machine-id prefix (team keys) must not collide.
   return trimmed.slice(0, 8) + "***" + trimmed.slice(-4);
+}
+
+function hashApiKeyBucket(key) {
+  return crypto.createHash("sha256").update(key).digest("hex").slice(0, 8);
 }
 
 const PENDING_TIMEOUT_MS = 60 * 1000;
@@ -530,15 +536,21 @@ export async function getUsageStats(period = "all") {
         if (dateKey > (stats.byAccount[accountKey].lastUsed || "")) stats.byAccount[accountKey].lastUsed = dateKey;
       }
 
-      for (const [akKey, ak] of Object.entries(day.byApiKey || {})) {
+      for (const [rawAkKey, ak] of Object.entries(day.byApiKey || {})) {
         const rawModel = ak.rawModel || "";
         const provider = ak.provider || "";
         const providerDisplayName = providerNodeNameMap[provider] || provider;
-        const apiKeyVal = ak.apiKey ? ak.apiKey.trim() : null;
+        const rawKeyFromBucket = rawAkKey && !rawAkKey.startsWith("local-no-key|")
+          ? rawAkKey.split("|")[0]
+          : null;
+        const apiKeyVal = (ak.apiKey ? ak.apiKey.trim() : null) || rawKeyFromBucket;
         const keyInfo = apiKeyVal ? apiKeyMap[apiKeyVal] : null;
         const apiKeyMasked = maskApiKey(apiKeyVal);
-        const keyName = keyInfo?.name || (apiKeyVal ? (apiKeyMasked || apiKeyVal.slice(0, 8) + "...") : "Local (No API Key)");
+        const keyName = keyInfo?.name || apiKeyMasked || "Local (No API Key)";
         const apiKeyKey = apiKeyMasked || "local-no-key";
+        const akKey = apiKeyVal
+          ? `${apiKeyMasked}|${rawModel}|${provider || "unknown"}|${hashApiKeyBucket(apiKeyVal)}`
+          : `local-no-key|${rawModel}|${provider || "unknown"}`;
         if (!stats.byApiKey[akKey]) {
           stats.byApiKey[akKey] = { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel, provider: providerDisplayName, apiKeyMasked, keyName, apiKeyKey, lastUsed: dateKey };
         }
@@ -591,9 +603,10 @@ export async function getUsageStats(period = "all") {
         if (stats.byAccount[accountKey] && new Date(ts) > new Date(stats.byAccount[accountKey].lastUsed)) stats.byAccount[accountKey].lastUsed = ts;
       }
 
-      const apiKeyKey = (e.apiKey && typeof e.apiKey === "string")
-        ? `${e.apiKey}|${e.model}|${e.provider || "unknown"}`
-        : "local-no-key";
+      const overlayKeyVal = (e.apiKey && typeof e.apiKey === "string") ? e.apiKey.trim() : null;
+      const apiKeyKey = overlayKeyVal
+        ? `${maskApiKey(overlayKeyVal)}|${e.model}|${e.provider || "unknown"}|${hashApiKeyBucket(overlayKeyVal)}`
+        : `local-no-key|${e.model}|${e.provider || "unknown"}`;
       if (stats.byApiKey[apiKeyKey] && new Date(ts) > new Date(stats.byApiKey[apiKeyKey].lastUsed)) stats.byApiKey[apiKeyKey].lastUsed = ts;
 
       const endpoint = e.endpoint || "Unknown";
@@ -660,14 +673,14 @@ export async function getUsageStats(period = "all") {
         if (new Date(r.timestamp) > new Date(stats.byAccount[accountKey].lastUsed)) stats.byAccount[accountKey].lastUsed = r.timestamp;
       }
 
-      if (r.apiKey && typeof r.apiKey === "string") {
+      if (r.apiKey && typeof r.apiKey === "string" && r.apiKey.trim()) {
         const apiKeyVal = r.apiKey.trim();
         const keyInfo = apiKeyMap[apiKeyVal];
         const apiKeyMasked = maskApiKey(apiKeyVal);
-        const keyName = keyInfo?.name || apiKeyMasked || r.apiKey.slice(0, 8) + "...";
-        // Key by the FULL api key (same as the daily rollup + lastUsed overlay)
-        // — masking here collided all keys sharing a prefix into one bucket.
-        const akKey = `${r.apiKey}|${r.model}|${r.provider || "unknown"}`;
+        const keyName = keyInfo?.name || apiKeyMasked || "Local (No API Key)";
+        // Key by masked key + SHA-256 disambiguator so raw keys never leak into HTTP JSON
+        // while keys sharing a prefix/suffix never collide into the same bucket.
+        const akKey = `${apiKeyMasked}|${r.model}|${r.provider || "unknown"}|${hashApiKeyBucket(apiKeyVal)}`;
         if (!stats.byApiKey[akKey]) {
           stats.byApiKey[akKey] = { requests: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0, rawModel: r.model, provider: providerDisplayName, apiKeyMasked, keyName, apiKeyKey: apiKeyMasked, lastUsed: r.timestamp };
         }

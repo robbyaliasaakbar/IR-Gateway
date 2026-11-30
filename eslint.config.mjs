@@ -7,8 +7,13 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-cli-build/**",
     "out/**",
     "build/**",
+    "cli/.build-home/**",
+    "cli/app/**",
+    "data/**",
+    "open-sse.old/**",
     "next-env.d.ts",
   ]),
 ]);

@@ -1,7 +1,7 @@
 services:
   ir-gateway:
     build: .
-    image: ir-gateway:0.0.2
+    image: ir-gateway:0.0.3
     container_name: ir-gateway
     restart: always
     ports:

@@ -1,7 +1,7 @@
 <div align="center">
   <img src="../public/og-banner.png" alt="IR-Gateway — Private AI Infrastructure Gateway" width="840"/>
 
-  # IR-Gateway (`v0.0.2`)
+  # IR-Gateway (`v0.0.3`)
 
   **Fork Khusus & Rebranding dari [9Router](https://github.com/decolua/9router) (`v0.5.123`) — AI Infrastructure Gateway Privat dengan Isolasi Akun Zero-Trust, Kuota & Masa Berlaku per API Key, Keamanan Localhost-First, dan Antarmuka Obsidian × Warm Paper.**
 
@@ -13,7 +13,7 @@
 
 ## Pemberitahuan & Atribusi (Fork & Rebrand)
 
-**IR-Gateway (`v0.0.2`)** adalah **fork modifikasi dan rebranding khusus** yang dibangun langsung di atas proyek upstream **[9Router](https://github.com/decolua/9router)** versi **`v0.5.123`**.
+**IR-Gateway (`v0.0.3`)** adalah **fork modifikasi dan rebranding khusus** yang dibangun langsung di atas proyek upstream **[9Router](https://github.com/decolua/9router)** versi **`v0.5.123`**.
 
 Seluruh mesin routing inti, executor provider, translasi format, alur OAuth, integrasi CLI tools, dan arsitektur dasar dibuat oleh **decolua dan para kontributor 9Router**. **IR-Gateway** dikelola secara terpisah untuk kebutuhan infrastruktur lokal/VPS privat dan **bukan rilis resmi dari tim 9Router**.
 
@@ -124,7 +124,7 @@ Kredit penuh dan lisensi tetap dipertahankan sesuai [MIT License](../LICENSE).
 
 ### Opsi 2: Build & Install Paket CLI / PM2 (Disarankan untuk VPS)
 
-Membungkus build produksi mandiri (`ir-gateway-0.0.2.tgz`) dengan perintah terminal global **`IR-Gateway`** (`ir-gateway`).
+Membungkus build produksi mandiri (`ir-gateway-0.0.3.tgz`) dengan perintah terminal global **`IR-Gateway`** (`ir-gateway`).
 
 1. **Build dan pack tarball CLI (dari root repo):**
    ```bash
@@ -132,12 +132,12 @@ Membungkus build produksi mandiri (`ir-gateway-0.0.2.tgz`) dengan perintah termi
    npm --prefix cli install --ignore-scripts
    npm run cli:pack
    ```
-   Menghasilkan **`ir-gateway-0.0.2.tgz`** di root repo (tanpa menyertakan `.env` maupun folder `data/` lokal).
+   Menghasilkan **`ir-gateway-0.0.3.tgz`** di root repo (tanpa menyertakan `.env` maupun folder `data/` lokal).
 
 2. **Install global (di lokal maupun VPS):**
    ```bash
-   npm install -g ./ir-gateway-0.0.2.tgz
-   IR-Gateway --version   # 0.0.2
+   npm install -g ./ir-gateway-0.0.3.tgz
+   IR-Gateway --version   # 0.0.3
    IR-Gateway --help      # default: -H 127.0.0.1 -p 10128
    ```
 
@@ -182,7 +182,7 @@ Konfigurasi compose mengunci port host ke `127.0.0.1:10128:10128` dengan volume 
 
 ## Dokumentasi Lanjutan
 
-- [CHANGELOG.md](../CHANGELOG.md) — Catatan lengkap penambahan dan pengurangan pada fork `IR-Gateway v0.0.2`
+- [CHANGELOG.md](../CHANGELOG.md) — Catatan lengkap penambahan dan pengurangan pada fork `IR-Gateway v0.0.3`
 - [CLAUDE.md](../CLAUDE.md) — Konvensi pengembangan, pengujian, dan arsitektur
 - [DOCKER.md](../DOCKER.md) — Panduan build dan konfigurasi container Docker
 - [open-sse/AGENTS.md](../open-sse/AGENTS.md) — Konvensi mesin routing & translasi format

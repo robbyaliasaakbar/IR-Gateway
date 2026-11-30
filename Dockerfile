@@ -2,7 +2,7 @@
 ARG NODE_IMAGE=node:22.23.4-alpine
 ARG ALPINE_MIRROR=dl-cdn.alpinelinux.org
 ARG NPM_REGISTRY=https://registry.npmjs.org/
-ARG APP_VERSION=0.0.2
+ARG APP_VERSION=0.0.3
 
 FROM ${NODE_IMAGE} AS base
 ARG ALPINE_MIRROR

@@ -1,6 +1,6 @@
 {
   "name": "ir-gateway",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "IR-Gateway CLI — Private localhost-first AI infrastructure gateway",
   "homepage": "https://github.com/robbyaliasaakbar/IR-Gateway#readme",
   "bugs": {

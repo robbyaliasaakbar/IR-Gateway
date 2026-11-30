@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, Test & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: |
+          npm install --no-audit --no-fund
+          npm --prefix tests install --no-audit --no-fund
+          npm --prefix cli install --ignore-scripts --no-audit --no-fund
+
+      - name: Validate i18n JSON & Security Audit
+        run: |
+          node -e 'JSON.parse(require("fs").readFileSync("public/i18n/literals/id.json", "utf8"))'
+          npm audit --omit=dev --audit-level=high
+
+      - name: Run ESLint on core & fork files
+        run: |
+          npx eslint \
+            src/sse/ \
+            src/app/api/ \
+            src/lib/ \
+            src/shared/utils/ \
+            src/shared/constants/ \
+            src/shared/components/BrandMark.js \
+            src/shared/components/Icon.js \
+            src/shared/components/HeaderLanguage.js \
+            src/shared/components/ConnectionModelsModal.js \
+            src/app/layout.js \
+            src/app/manifest.js \
+            src/app/login/page.js \
+            "src/app/(dashboard)/dashboard/providers/[id]/page.js" \
+            "src/app/(dashboard)/dashboard/providers/[id]/CompatibleModelsSection.js" \
+            custom-server.js \
+            src/dashboardGuard.js \
+            open-sse/ \
+            --quiet
+
+      - name: Run fork & security unit tests
+        run: |
+          npx --prefix tests vitest run \
+            tests/unit/ir-gateway-rebrand.test.js \
+            tests/unit/key-limit.test.js \
+            tests/unit/key-limit-db.test.js \
+            tests/unit/key-limit-handlers.test.js \
+            tests/unit/key-expiry.test.js \
+            tests/unit/account-isolation.test.js \
+            tests/unit/account-isolation-handlers.test.js \
+            tests/unit/v1-models-isolation.test.js \
+            tests/unit/selectable-models-isolation.test.js \
+            tests/unit/model-reasoning.test.js \
+            tests/unit/ping-restricted-and-stream-omission.test.js \
+            tests/unit/standalone-assets.test.js \
+            tests/unit/api-key-visibility-guidance.test.js \
+            tests/auth/saml.test.js \
+            tests/unit/cli-connect.test.js \
+            tests/unit/cli-show.test.js \
+            tests/unit/key-access-migration.test.js \
+            tests/unit/commandcode-live-models.test.js \
+            tests/unit/security-audit.test.js \
+            tests/unit/usage-api-key-attribution.test.js \
+            tests/unit/antigravity-oauth-client.test.js \
+            tests/unit/windsurf-executor.test.js \
+            --config tests/vitest.config.js
+
+      - name: Verify CLI & Next.js production build
+        run: |
+          node cli/cli.js --version
+          node cli/cli.js --help >/dev/null
+          NEXT_DIST_DIR=.next-cli-build npx next build --webpack
+          rm -rf .next-cli-build

@@ -43,15 +43,21 @@ describe("Usage stats API key attribution", () => {
       status: "ok",
     });
 
-    const stats = await db.getUsageStats("24h");
-    const apiKeyEntries = Object.values(stats.byApiKey);
+    const stats24h = await db.getUsageStats("24h");
+    const stats7d = await db.getUsageStats("7d");
 
-    expect(apiKeyEntries).toHaveLength(2);
+    for (const stats of [stats24h, stats7d]) {
+      const apiKeyEntries = Object.values(stats.byApiKey);
+      expect(apiKeyEntries).toHaveLength(2);
+      expect(
+        apiKeyEntries
+          .map((entry) => entry.promptTokens)
+          .sort((a, b) => a - b)
+      ).toEqual([10, 20]);
 
-    expect(
-      apiKeyEntries
-        .map((entry) => entry.promptTokens)
-        .sort((a, b) => a - b)
-    ).toEqual([10, 20]);
+      const serialized = JSON.stringify(stats.byApiKey);
+      expect(serialized).not.toContain(apiKeyA);
+      expect(serialized).not.toContain(apiKeyB);
+    }
   });
 });
