@@ -17,13 +17,16 @@ const getCodexAuthPath = () => path.join(getCodexDir(), "auth.json");
 // Flatten confbox-parsed TOML into a writable object, preserving nested tables
 const parsedToWritable = (obj) => obj ?? {};
 
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
 // Set a nested key from a flat dotted path, creating intermediate objects as needed
 const setNestedSection = (obj, dottedKey, value) => {
   const keys = dottedKey.split(".");
+  if (keys.some((k) => FORBIDDEN_KEYS.has(k))) return;
   let cur = obj;
   for (let i = 0; i < keys.length - 1; i++) {
-    if (cur[keys[i]] == null || typeof cur[keys[i]] !== "object") {
-      cur[keys[i]] = {};
+    if (!Object.prototype.hasOwnProperty.call(cur, keys[i]) || cur[keys[i]] == null || typeof cur[keys[i]] !== "object") {
+      cur[keys[i]] = Object.create(null);
     }
     cur = cur[keys[i]];
   }
@@ -33,9 +36,11 @@ const setNestedSection = (obj, dottedKey, value) => {
 // Delete a nested key from a flat dotted path
 const deleteNestedSection = (obj, dottedKey) => {
   const keys = dottedKey.split(".");
+  if (keys.some((k) => FORBIDDEN_KEYS.has(k))) return;
   let cur = obj;
   for (let i = 0; i < keys.length - 1; i++) {
-    cur = cur?.[keys[i]];
+    if (!Object.prototype.hasOwnProperty.call(cur, keys[i])) return;
+    cur = cur[keys[i]];
     if (cur == null) return;
   }
   delete cur[keys[keys.length - 1]];

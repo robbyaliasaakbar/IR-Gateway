@@ -110,6 +110,25 @@ function buildTransformStream({ provider, sourceFormat, targetFormat, userAgent,
   return createPassthroughStreamWithLogger(provider, reqLogger, model, connectionId, body, onStreamComplete, apiKey, toolNameMap);
 }
 
+function stripHtmlTags(text) {
+  let out = "";
+  let inTag = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (ch === "<") {
+      inTag = true;
+      continue;
+    }
+    if (ch === ">") {
+      inTag = false;
+      out += " ";
+      continue;
+    }
+    if (!inTag) out += ch;
+  }
+  return out.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
 /**
  * Handle streaming response — pipe provider SSE through transform stream to client.
  */
@@ -125,9 +144,9 @@ export async function handleStreamingResponse({ providerResponse, provider, mode
   if (upstreamContentType && !upstreamContentType.includes('text/event-stream') && !upstreamContentType.includes('application/json')) {
     const bodyText = await providerResponse.text().catch(() => '');
     const titleMatch = bodyText.match(/<title>([^<]+)<\/title>/i);
-    const sanitizedTitle = (titleMatch?.[1] || '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/[\r\n]+/g, ' ').trim().slice(0, 160);
+    const sanitizedTitle = stripHtmlTags(titleMatch?.[1] || '').slice(0, 160);
     const shortMsg = sanitizedTitle
-      || (bodyText.length < 200 ? bodyText.replace(/<[^>]*>/g, '').replace(/[<>]/g, '').trim().slice(0, 160) : `Upstream returned non-SSE response (${upstreamContentType})`);
+      || (bodyText.length < 200 ? stripHtmlTags(bodyText).slice(0, 160) : `Upstream returned non-SSE response (${upstreamContentType})`);
     const status = providerResponse.status || 502;
     if (log?.errorLine) log.errorLine(reqTag, "✗", `BLOCKED ${status} · ${provider}/${model} · non-SSE (${upstreamContentType})\n    ${shortMsg}`);
     else console.warn(`[STREAM] ${provider} | ${model} | blocked pipe: ${shortMsg} [${status}]`);

@@ -21,15 +21,16 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
       - name: Install dependencies
         run: |
+          npm install -g npm@12 --no-audit --no-fund
           npm --prefix tests install --no-audit --no-fund
           npm install --no-audit --no-fund
           npm --prefix cli install --ignore-scripts --no-audit --no-fund
