@@ -5,7 +5,17 @@ import os from "os";
 
 export const dynamic = "force-dynamic";
 
-const getCodexDir = () => path.join(os.homedir(), ".codex");
+const getCodexDir = () => path.resolve(os.homedir(), ".codex");
+
+const resolveProfileFilePath = (codexDir, cleanName) => {
+  const root = path.resolve(codexDir);
+  const safeFile = `${path.basename(cleanName)}.config.toml`;
+  const target = path.resolve(root, safeFile);
+  if (!target.startsWith(root + path.sep)) {
+    throw new Error("Invalid profile path");
+  }
+  return target;
+};
 
 const isValidProfileName = (name) => {
   return typeof name === "string" && /^[a-zA-Z0-9_-]+$/.test(name) && name.length <= 64 && name.toLowerCase() !== "config";
@@ -77,7 +87,7 @@ export async function POST(request) {
     const codexDir = getCodexDir();
     await fs.mkdir(codexDir, { recursive: true });
 
-    const filePath = path.join(codexDir, `${cleanName}.config.toml`);
+    const filePath = resolveProfileFilePath(codexDir, cleanName);
     const content = `# codex -p ${cleanName}\nmodel = "${cleanModel}"\nmodel_provider = "9router"\n`;
     await fs.writeFile(filePath, content, "utf-8");
 
@@ -105,7 +115,7 @@ export async function DELETE(request) {
       return NextResponse.json({ error: "Invalid profile name" }, { status: 400 });
     }
 
-    const filePath = path.join(getCodexDir(), `${cleanName}.config.toml`);
+    const filePath = resolveProfileFilePath(getCodexDir(), cleanName);
     try {
       await fs.unlink(filePath);
     } catch (err) {

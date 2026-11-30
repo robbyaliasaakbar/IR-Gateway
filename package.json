@@ -1,6 +1,6 @@
 {
   "name": "ir-gateway-app",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "IR-Gateway — Private localhost-first AI infrastructure gateway and web dashboard",
   "homepage": "https://github.com/robbyaliasaakbar/IR-Gateway#readme",
   "bugs": {

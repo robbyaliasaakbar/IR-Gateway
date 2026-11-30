@@ -324,7 +324,11 @@ function pickMediaUrl(links, kind) {
     if (MEDIA_PATHS.some((seg) => low.includes(seg))) return 1;
     return 0;
   };
-  const cands = links.filter((u) => u && !u.startsWith("mailto:") && !u.startsWith("javascript:"));
+  const cands = links.filter((u) => {
+    if (!u || typeof u !== "string") return false;
+    const trimmed = u.trim().toLowerCase();
+    return trimmed.startsWith("https://") || trimmed.startsWith("http://") || trimmed.startsWith("blob:");
+  });
   cands.sort((a, b) => score(b) - score(a));
   return cands.length && score(cands[0]) > 0 ? cands[0] : null;
 }

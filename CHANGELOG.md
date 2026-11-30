@@ -4,6 +4,18 @@ Catatan rilis **`IR-Gateway`** (branch `main`, berbasis mesin upstream `9router`
 
 ---
 
+## v0.0.4 (2026-12-01) — Hardening Keamanan CodeQL & Perbaikan CI
+- **Hardening Keamanan Berbasis Temuan CodeQL (`open-sse/`, `src/`):**
+  - **Validasi URL & Hostname Tepat (`open-sse/executors/default.js`, `kiro.js`, `muse-web.js`):** Mengganti pengecekan substring longgar `.includes("api.anthropic.com")` dan `.includes("amazonaws.com")` menjadi parsing `new URL(...).hostname`, serta mengubah filter URL media di `muse-web.js` ke whitelist protokol ketat (`https://`, `http://`, `blob:`).
+  - **Sanitasi DOM & HTML (`open-sse/handlers/chatCore/streamingHandler.js`, `src/shared/components/GitLabAuthModal.js`, `GenericExampleCard.js`):** Menghapus karakter `<`/`>` tersisa pada sanitasi HTML non-SSE, memvalidasi URL dasar GitLab (`http:`/`https:`), membatasi preview data-URI pada format raster aman (memblokir `data:image/svg+xml`), dan menghapus `.replace()` identitas di `GenericExampleCard.js`.
+  - **Path Containment (`src/app/api/cli-tools/codex-profiles/route.js`, `hermesProfiles.js`):** Menambahkan validasi `path.resolve` + containment check ketat pada resolusi profil Codex & Hermes.
+  - **Keacakan Kriptografis (`src/shared/utils/apiKey.js`, `open-sse/executors/opencode.js`, `opencode-zen.js`, `streamingHandler.js`, `BasicChatPageClient.js`):** Mengganti `Math.random()` / modulo bias pada pembuatan key ID, ID detail stream, token sesi chat UI, serta ID sesi OpenCode menjadi `crypto.randomInt` / `crypto.randomUUID` / `crypto.getRandomValues`.
+- **Perbaikan GitHub Actions & Upgrade CodeQL (`v4`):**
+  - Memperbaiki urutan `npm install` di `.github/workflows/ci.yml` (`tests/` dipasang sebelum root untuk menghindari bug *arborist* npm pada lockfile terpisah), memperluas cakupan tes CI ke **28 suite**, serta menaikkan `github/codeql-action` dari `v3` ke **`v4`**.
+- **Kenaikan Versi (`0.0.3` → `0.0.4`):** Menyelaraskan versi paket, tarball (`ir-gateway-0.0.4.tgz`), Docker, dokumentasi, dan unit test.
+
+---
+
 ## v0.0.3 (2026-12-01) — Audit Keamanan, Kebersihan Kode, & Otomasi CI
 - **Pembersihan Kunci Dead-Code Secret Scanning (`src/lib/oauth/constants/oauth.js`, `open-sse/providers/registry/windsurf.js`):**
   - Menghapus `firebaseApiKey` (`AIzaSy...`) dan `firebaseSignInUrl` warisan upstream Windsurf yang tidak pernah dipakai di alur OAuth maupun executor, sekaligus menutup alert Secret Scanning #4 di GitHub.

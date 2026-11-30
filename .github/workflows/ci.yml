@@ -30,8 +30,8 @@ jobs:
 
       - name: Install dependencies
         run: |
-          npm install --no-audit --no-fund
           npm --prefix tests install --no-audit --no-fund
+          npm install --no-audit --no-fund
           npm --prefix cli install --ignore-scripts --no-audit --no-fund
 
       - name: Validate i18n JSON & Security Audit
@@ -51,6 +51,7 @@ jobs:
             src/shared/components/Icon.js \
             src/shared/components/HeaderLanguage.js \
             src/shared/components/ConnectionModelsModal.js \
+            src/shared/components/GitLabAuthModal.js \
             src/app/layout.js \
             src/app/manifest.js \
             src/app/login/page.js \
@@ -86,6 +87,12 @@ jobs:
             tests/unit/usage-api-key-attribution.test.js \
             tests/unit/antigravity-oauth-client.test.js \
             tests/unit/windsurf-executor.test.js \
+            tests/unit/hermes-profiles.test.js \
+            tests/unit/kiro-version-gate-5613.test.js \
+            tests/unit/kiro-api-key-endpoint-routing.test.js \
+            tests/unit/opencode-session.test.js \
+            tests/unit/opencode-zen-free-tier.test.js \
+            tests/unit/key-access.test.js \
             --config tests/vitest.config.js
 
       - name: Verify CLI & Next.js production build

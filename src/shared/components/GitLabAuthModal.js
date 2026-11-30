@@ -7,6 +7,19 @@ import Icon from "./Icon";
 
 const GITLAB_COM = "https://gitlab.com";
 
+function getSafeGitLabBaseUrl(value) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  if (!raw) return GITLAB_COM;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+      const cleanPath = parsed.pathname.replace(/\/+$/, "");
+      return `${parsed.origin}${cleanPath === "/" ? "" : cleanPath}`;
+    }
+  } catch {}
+  return GITLAB_COM;
+}
+
 function getRedirectUri() {
   if (typeof window === "undefined") return "http://localhost/callback";
   const port = window.location.port || (window.location.protocol === "https:" ? "443" : "80");
@@ -136,7 +149,7 @@ export default function GitLabAuthModal({ isOpen, providerInfo, onSuccess, onClo
           <>
             <p className="text-xs text-text-muted">
               Create an OAuth app at{" "}
-              <a href={`${baseUrl.trim() || GITLAB_COM}/-/profile/applications`} target="_blank" rel="noreferrer" className="text-primary underline">
+              <a href={`${getSafeGitLabBaseUrl(baseUrl)}/-/profile/applications`} target="_blank" rel="noreferrer" className="text-primary underline">
                 GitLab Applications
               </a>{" "}
               with redirect URI{" "}
@@ -162,7 +175,7 @@ export default function GitLabAuthModal({ isOpen, providerInfo, onSuccess, onClo
           <>
             <p className="text-xs text-text-muted">
               Create a PAT at{" "}
-              <a href={`${baseUrl.trim() || GITLAB_COM}/-/user_settings/personal_access_tokens`} target="_blank" rel="noreferrer" className="text-primary underline">
+              <a href={`${getSafeGitLabBaseUrl(baseUrl)}/-/user_settings/personal_access_tokens`} target="_blank" rel="noreferrer" className="text-primary underline">
                 GitLab Access Tokens
               </a>{" "}
               with scopes: <code className="bg-sidebar px-1 rounded text-xs">api</code>,{" "}

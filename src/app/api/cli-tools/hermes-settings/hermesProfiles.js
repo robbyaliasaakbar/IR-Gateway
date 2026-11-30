@@ -29,7 +29,7 @@ export const isValidProfileName = (name) =>
  * Throws Error(msg) on an invalid name so the route can answer 400 without touching the fs.
  */
 export const resolveHermesHome = (profile, root) => {
-  const base = getHermesRoot(root);
+  const base = path.resolve(getHermesRoot(root));
   const name = typeof profile === "string" ? profile.trim() : "";
   if (!name || name === "default") {
     return { name: "default", dir: base, configPath: path.join(base, "config.yaml"), envPath: path.join(base, ".env"), isDefault: true };
@@ -37,17 +37,28 @@ export const resolveHermesHome = (profile, root) => {
   if (!isValidProfileName(name)) {
     throw new Error("Invalid Hermes profile name (letters, digits, - and _ only, max 64 chars)");
   }
+  const safeName = path.basename(name);
   const profilesRoot = path.resolve(getProfilesRoot(base));
-  const dir = path.resolve(path.join(profilesRoot, name));
-  if (dir !== profilesRoot && !dir.startsWith(profilesRoot + path.sep)) {
+  const dir = path.resolve(profilesRoot, safeName);
+  if (!dir.startsWith(profilesRoot + path.sep)) {
     throw new Error("Invalid Hermes profile path");
   }
-  return { name, dir, configPath: path.join(dir, "config.yaml"), envPath: path.join(dir, ".env"), isDefault: false };
+  const configPath = path.resolve(dir, "config.yaml");
+  const envPath = path.resolve(dir, ".env");
+  if (!configPath.startsWith(dir + path.sep) || !envPath.startsWith(dir + path.sep)) {
+    throw new Error("Invalid Hermes profile path");
+  }
+  return { name: safeName, dir, configPath, envPath, isDefault: false };
 };
 
 export const dirExists = async (dir) => {
+  const resolved = path.resolve(dir);
+  const base = path.resolve(getHermesRoot());
+  if (resolved !== base && !resolved.startsWith(base + path.sep)) {
+    return false;
+  }
   try {
-    const st = await fs.stat(dir);
+    const st = await fs.stat(resolved);
     return st.isDirectory();
   } catch {
     return false;
